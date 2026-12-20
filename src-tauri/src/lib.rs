@@ -151,6 +151,40 @@ fn remove_local_plugin(app: tauri::AppHandle, plugin_id: String) -> Result<(), S
     Ok(())
 }
 
+#[tauri::command]
+fn set_glass_effect(webview: tauri::WebviewWindow, enabled: bool) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        if enabled {
+            let _ = webview.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+            let _ = window_vibrancy::apply_acrylic(&webview, Some((255, 255, 255, 10)));
+        } else {
+            let _ = webview.set_background_color(None);
+            let _ = window_vibrancy::clear_acrylic(&webview);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if enabled {
+            let _ = webview.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+            let _ = window_vibrancy::apply_vibrancy(
+                &webview,
+                window_vibrancy::NSVisualEffectMaterial::HudWindow,
+                None,
+                None,
+            );
+        } else {
+            let _ = webview.set_background_color(None);
+            let _ = window_vibrancy::clear_vibrancy(&webview);
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = (&webview, enabled);
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -164,7 +198,8 @@ pub fn run() {
             mongo_test_connection,
             mongo_save_snapshot,
             save_local_plugin,
-            remove_local_plugin
+            remove_local_plugin,
+            set_glass_effect
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
