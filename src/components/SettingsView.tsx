@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Download, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
-import { ProfileWorkspace, ThemeMode } from "../types";
+import { ProfileWorkspace, StartupTabMode, ThemeMode } from "../types";
 import { getStorageLocationLabel } from "../storage";
 
 interface SettingsViewProps {
@@ -10,6 +10,10 @@ interface SettingsViewProps {
   onCreateProfile: () => void;
   onDeleteProfile: () => void;
   onChangeTheme: (theme: ThemeMode) => void;
+  onChangeStartupTab: (mode: StartupTabMode) => void;
+  onToggleHomeButton: (show: boolean) => void;
+  onToggleSidebar: (show: boolean) => void;
+  onChangeSidebarPosition: (pos: "left" | "right") => void;
   onImportData: (next: ProfileWorkspace) => void;
   onResetWorkspace: () => void;
 }
@@ -21,6 +25,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onCreateProfile,
   onDeleteProfile,
   onChangeTheme,
+  onChangeStartupTab,
+  onToggleHomeButton,
+  onToggleSidebar,
+  onChangeSidebarPosition,
   onImportData,
   onResetWorkspace,
 }) => {
@@ -84,93 +92,168 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div>
           <h1>Settings &amp; Profile</h1>
           <p className="view-subtitle">
-            Manage your active profile, classic Windows appearance, and JSON backups.
+            Customize appearance, startup tab, sidebar, and local profile backups.
           </p>
         </div>
       </header>
 
-      <section className="panel settings-section">
-        <h2>Active Settings Profile</h2>
-        <form className="profile-rename-row" onSubmit={handleRenameSubmit}>
-          <input
-            type="text"
-            value={profileNameInput}
-            onChange={(e) => setProfileNameInput(e.target.value)}
-            placeholder="Profile name..."
-          />
-          <button type="submit" className="btn-primary">
-            Save Name
-          </button>
-          <button type="button" className="btn-secondary" onClick={onCreateProfile}>
-            <Plus size={14} /> New Profile
-          </button>
-          {profilesCount > 1 && (
-            <button
-              type="button"
-              className="btn-danger-outline"
-              onClick={onDeleteProfile}
-            >
-              <Trash2 size={14} /> Delete Profile
-            </button>
-          )}
-        </form>
-      </section>
-
-      <section className="panel settings-section">
-        <h2>Visual Style</h2>
-        <p className="muted-text">
-          Default is Windows Native 2006-2007 Classic. You can switch anytime from Options or here.
-        </p>
-        <div className="filter-tabs">
-          {(
-            [
-              ["classic", "Windows Classic (2006-2007)"],
-              ["light", "Light Clean"],
-              ["dark", "Dark Slate"],
-            ] as [ThemeMode, string][]
-          ).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              className={`tab-btn ${profile.theme === mode ? "active" : ""}`}
-              onClick={() => onChangeTheme(mode)}
-            >
-              {label}
-            </button>
-          ))}
+      <section className="chrome-settings-card">
+        <div className="chrome-setting-row">
+          <div className="chrome-setting-info">
+            <div className="chrome-setting-title">Mode</div>
+            <div className="chrome-setting-desc">
+              Visual theme for the application frame and surfaces
+            </div>
+          </div>
+          <select
+            className="chrome-select-pill"
+            value={profile.theme}
+            onChange={(e) => onChangeTheme(e.target.value as ThemeMode)}
+          >
+            <option value="light">Chromium Light</option>
+            <option value="dark">Chromium Dark</option>
+            <option value="classic">Windows Classic (2006-2007)</option>
+          </select>
         </div>
-      </section>
 
-      <section className="panel settings-section">
-        <h2>Local Data Storage</h2>
-        <p className="muted-text">
-          All profiles, open/pinned tabs, tasks, habits, goals, and notes are saved locally:
-        </p>
-        <code className="path-box">{storagePath}</code>
+        <div className="chrome-setting-row">
+          <div className="chrome-setting-info">
+            <div className="chrome-setting-title">Startup tab</div>
+            <div className="chrome-setting-desc">
+              Default tab opened when launching Getting Better
+            </div>
+          </div>
+          <select
+            className="chrome-select-pill"
+            value={profile.startupTab}
+            onChange={(e) => onChangeStartupTab(e.target.value as StartupTabMode)}
+          >
+            <option value="new_tab">1. New Tab (Searchable)</option>
+            <option value="overview">2. Overview Tab</option>
+          </select>
+        </div>
 
-        <div className="settings-actions">
-          <button type="button" className="btn-secondary" onClick={handleExport}>
-            <Download size={14} /> Export Profile JSON
-          </button>
-
-          <label className="btn-secondary file-upload-btn">
-            <Upload size={14} /> Import Profile JSON
-            <input type="file" accept="application/json" onChange={handleImport} hidden />
-          </label>
-
+        <div className="chrome-setting-row">
+          <div className="chrome-setting-info">
+            <div className="chrome-setting-title">Show home button</div>
+            <div className="chrome-setting-desc">
+              {profile.showHomeButton ? "Enabled" : "Disabled"}
+            </div>
+          </div>
           <button
             type="button"
-            className="btn-danger-outline"
-            onClick={() => {
-              onResetWorkspace();
-              setStatusMsg("Active profile reset to defaults.");
-            }}
+            role="switch"
+            aria-checked={profile.showHomeButton}
+            className={`chrome-switch ${profile.showHomeButton ? "on" : ""}`}
+            onClick={() => onToggleHomeButton(!profile.showHomeButton)}
           >
-            <RotateCcw size={14} /> Reset Profile Data
+            <span className="chrome-switch-thumb" />
           </button>
         </div>
-        {statusMsg && <p className="accent-text">{statusMsg}</p>}
+
+        <div className="chrome-setting-row">
+          <div className="chrome-setting-info">
+            <div className="chrome-setting-title">Show sidebar</div>
+            <div className="chrome-setting-desc">
+              {profile.showSidebar ? "Enabled — quick feature navigation rail" : "Disabled"}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={profile.showSidebar}
+            className={`chrome-switch ${profile.showSidebar ? "on" : ""}`}
+            onClick={() => onToggleSidebar(!profile.showSidebar)}
+          >
+            <span className="chrome-switch-thumb" />
+          </button>
+        </div>
+
+        <div className="chrome-setting-row">
+          <div className="chrome-setting-info">
+            <div className="chrome-setting-title">Sidebar position</div>
+            <div className="chrome-setting-desc">
+              Side of the window where the navigation sidebar appears
+            </div>
+          </div>
+          <select
+            className="chrome-select-pill"
+            value={profile.sidebarPosition}
+            onChange={(e) =>
+              onChangeSidebarPosition(e.target.value as "left" | "right")
+            }
+            disabled={!profile.showSidebar}
+          >
+            <option value="left">Left</option>
+            <option value="right">Right</option>
+          </select>
+        </div>
+
+        <div className="chrome-setting-row">
+          <div className="chrome-setting-info">
+            <div className="chrome-setting-title">Active profile</div>
+            <div className="chrome-setting-desc">
+              Switch, rename, or create isolated profiles
+            </div>
+          </div>
+          <form className="chrome-row-actions" onSubmit={handleRenameSubmit}>
+            <input
+              type="text"
+              className="chrome-input-pill"
+              value={profileNameInput}
+              onChange={(e) => setProfileNameInput(e.target.value)}
+              placeholder="Profile name..."
+            />
+            <button type="submit" className="chrome-outline-pill">
+              Save
+            </button>
+            <button
+              type="button"
+              className="chrome-outline-pill"
+              onClick={onCreateProfile}
+            >
+              <Plus size={13} /> New
+            </button>
+            {profilesCount > 1 && (
+              <button
+                type="button"
+                className="chrome-outline-pill danger"
+                onClick={onDeleteProfile}
+              >
+                <Trash2 size={13} /> Delete
+              </button>
+            )}
+          </form>
+        </div>
+
+        <div className="chrome-setting-row">
+          <div className="chrome-setting-info">
+            <div className="chrome-setting-title">Local data &amp; backup</div>
+            <div className="chrome-setting-desc mono-path">{storagePath}</div>
+          </div>
+          <div className="chrome-row-actions">
+            <button type="button" className="chrome-outline-pill" onClick={handleExport}>
+              <Download size={13} /> Export
+            </button>
+            <label className="chrome-outline-pill file-upload-btn">
+              <Upload size={13} /> Import
+              <input type="file" accept="application/json" onChange={handleImport} hidden />
+            </label>
+            <button
+              type="button"
+              className="chrome-outline-pill"
+              onClick={() => {
+                onResetWorkspace();
+                setStatusMsg("Active profile reset to defaults.");
+              }}
+            >
+              <RotateCcw size={13} /> Reset to default
+            </button>
+          </div>
+        </div>
       </section>
+
+      {statusMsg && <p className="accent-text">{statusMsg}</p>}
     </div>
   );
 };
