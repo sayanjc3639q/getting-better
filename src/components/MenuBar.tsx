@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, ChevronRight, Minus, Plus, ShoppingBag, SlidersHorizontal, Square, UserCircle2, X } from "lucide-react";
-import { CalendarEventKind, NavSection, PanelDockMode, PanelId, ProfileWorkspace, ThemeMode } from "../types";
+import { CalendarEventKind, ExpenseKind, NavSection, PanelDockMode, PanelId, ProfileWorkspace, ThemeMode } from "../types";
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -18,6 +18,8 @@ interface MenuBarProps {
   onCreateProfile: () => void;
   onOpenTab: (section: NavSection) => void;
   onOpenCalendarKind?: (kind: CalendarEventKind) => void;
+  onOpenTaskPreset?: (category: string) => void;
+  onOpenExpenseKind?: (kind: ExpenseKind) => void;
   onTogglePinActiveTab: () => void;
   onTogglePanel: (panelId: PanelId) => void;
   onArrangePanels: (action: PanelDockMode | "hide_all" | "reset") => void;
@@ -37,6 +39,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   onCreateProfile,
   onOpenTab,
   onOpenCalendarKind,
+  onOpenTaskPreset,
+  onOpenExpenseKind,
   onTogglePinActiveTab,
   onTogglePanel,
   onArrangePanels,
@@ -111,12 +115,19 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   return (
     <div className="win-menubar" ref={barRef}>
       <div className="win-app-logo" title="Getting Better" data-tauri-drag-region>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor" opacity="0.16" />
+        <svg width="20" height="20" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="gbAppLogoGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#0EA5E9" />
+              <stop offset="50%" stopColor="#2563EB" />
+              <stop offset="100%" stopColor="#7C3AED" />
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#gbAppLogoGrad)" />
           <path
-            d="M7 13.5L10.5 17L17.5 8"
-            stroke="currentColor"
-            strokeWidth="2.4"
+            d="M19 34L27.5 42.5L45 23"
+            stroke="#FFFFFF"
+            strokeWidth="5.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -163,6 +174,36 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                           >
                             <span>New Tab</span>
                           </button>
+                          {(activeProfile.installedPlugins ?? []).includes("calendar") &&
+                            !activeProfile.pluginConfigs?.calendar?.disabled && (
+                              <button
+                                type="button"
+                                className="win-dropdown-item"
+                                onClick={() => runAction(() => onOpenTab("calendar"))}
+                              >
+                                <span>Calendar</span>
+                              </button>
+                            )}
+                          {(activeProfile.installedPlugins ?? []).includes("tasks") &&
+                            !activeProfile.pluginConfigs?.tasks?.disabled && (
+                              <button
+                                type="button"
+                                className="win-dropdown-item"
+                                onClick={() => runAction(() => onOpenTab("tasks"))}
+                              >
+                                <span>Task</span>
+                              </button>
+                            )}
+                          {(activeProfile.installedPlugins ?? []).includes("expense") &&
+                            !activeProfile.pluginConfigs?.expense?.disabled && (
+                              <button
+                                type="button"
+                                className="win-dropdown-item"
+                                onClick={() => runAction(() => onOpenTab("expense"))}
+                              >
+                                <span>Expense</span>
+                              </button>
+                            )}
                           <button
                             type="button"
                             className="win-dropdown-item"
@@ -260,7 +301,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                 {m.key === "create" && (
                   <>
                     {(activeProfile.installedPlugins ?? []).includes("calendar") &&
-                      activeProfile.pluginConfigs?.calendar?.addToCreateMenu && (
+                      activeProfile.pluginConfigs?.calendar?.addToCreateMenu &&
+                      !activeProfile.pluginConfigs?.calendar?.disabled && (
                         <div
                           className="win-submenu-wrapper"
                           onMouseEnter={() => setOpenSub("create_calendar")}
@@ -307,6 +349,95 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                               >
                                 <span>Deadlines</span>
                               </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    {(activeProfile.installedPlugins ?? []).includes("tasks") &&
+                      activeProfile.pluginConfigs?.tasks?.addToCreateMenu &&
+                      !activeProfile.pluginConfigs?.tasks?.disabled && (
+                        <div
+                          className="win-submenu-wrapper"
+                          onMouseEnter={() => setOpenSub("create_tasks")}
+                          onMouseLeave={() => setOpenSub(null)}
+                        >
+                          <button
+                            type="button"
+                            className="win-dropdown-item"
+                            onClick={() =>
+                              setOpenSub(
+                                openSub === "create_tasks" ? null : "create_tasks"
+                              )
+                            }
+                          >
+                            <span>Task</span>
+                            <ChevronRight size={13} className="muted-icon" />
+                          </button>
+                          {openSub === "create_tasks" && (
+                            <div className="win-dropdown win-submenu" role="menu">
+                              {(["New", "Meeting", "Assignment", "Event", "Exam"] as const).map(
+                                (item) => (
+                                  <button
+                                    key={item}
+                                    type="button"
+                                    className="win-dropdown-item"
+                                    onClick={() =>
+                                      runAction(() =>
+                                        onOpenTaskPreset?.(item === "New" ? "Personal" : item)
+                                      )
+                                    }
+                                  >
+                                    <span>{item}</span>
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    {(activeProfile.installedPlugins ?? []).includes("expense") &&
+                      activeProfile.pluginConfigs?.expense?.addToCreateMenu &&
+                      !activeProfile.pluginConfigs?.expense?.disabled && (
+                        <div
+                          className="win-submenu-wrapper"
+                          onMouseEnter={() => setOpenSub("create_expense")}
+                          onMouseLeave={() => setOpenSub(null)}
+                        >
+                          <button
+                            type="button"
+                            className="win-dropdown-item"
+                            onClick={() =>
+                              setOpenSub(
+                                openSub === "create_expense" ? null : "create_expense"
+                              )
+                            }
+                          >
+                            <span>Expense</span>
+                            <ChevronRight size={13} className="muted-icon" />
+                          </button>
+                          {openSub === "create_expense" && (
+                            <div className="win-dropdown win-submenu" role="menu">
+                              {(
+                                [
+                                  ["income", "Income"],
+                                  ["expenses", "Expenses"],
+                                  ["subscription", "Subscription"],
+                                  ["billing", "Billing"],
+                                  ["lending", "Lending"],
+                                  ["borrow", "Borrow"],
+                                ] as [ExpenseKind, string][]
+                              ).map(([k, label]) => (
+                                <button
+                                  key={k}
+                                  type="button"
+                                  className="win-dropdown-item"
+                                  onClick={() =>
+                                    runAction(() => onOpenExpenseKind?.(k))
+                                  }
+                                >
+                                  <span>{label}</span>
+                                </button>
+                              ))}
                             </div>
                           )}
                         </div>
@@ -1094,6 +1225,9 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                         ["light", "Chromium Light"],
                         ["dark", "Chromium Dark"],
                         ["classic", "Windows Classic (2006-2007)"],
+                        ["windows10", "Windows 10"],
+                        ["macos", "macOS"],
+                        ["ubuntu", "Ubuntu"],
                       ] as [ThemeMode, string][]
                     ).map(([mode, label]) => (
                       <button
@@ -1231,6 +1365,9 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                         ["light", "Chromium Light"],
                         ["dark", "Chromium Dark"],
                         ["classic", "Windows Classic (2006-2007)"],
+                        ["windows10", "Windows 10"],
+                        ["macos", "macOS"],
+                        ["ubuntu", "Ubuntu"],
                       ] as [ThemeMode, string][]
                     ).map(([mode, label]) => (
                       <button

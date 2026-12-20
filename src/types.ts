@@ -9,12 +9,16 @@ export type NavSection =
   | "settings"
   | "file_viewer"
   | "plugin_store"
-  | "calendar";
+  | "calendar"
+  | "calendar_create"
+  | "tasks_create"
+  | "expense"
+  | "expense_create";
 
 export type StartupTabMode = "new_tab";
 
 export type Priority = "low" | "medium" | "high";
-export type ThemeMode = "classic" | "dark" | "light";
+export type ThemeMode = "classic" | "dark" | "light" | "windows10" | "macos" | "ubuntu";
 
 export type PanelId = "dashboard" | "pomodoro" | "calendar" | "quick_notes" | "clipboard";
 export type PanelDockMode = "dock-left" | "dock-right" | "floating";
@@ -44,11 +48,15 @@ export interface BrowserTab {
   title: string;
   pinned: boolean;
   hibernated?: boolean;
+  createKind?: CalendarEventKind;
+  createTaskCategory?: string;
+  createExpenseKind?: ExpenseKind;
 }
 
 export interface TaskItem {
   id: string;
   title: string;
+  description?: string;
   completed: boolean;
   priority: Priority;
   category: string;
@@ -63,6 +71,23 @@ export interface HabitItem {
   targetPerWeek: number;
   completedDates: string[]; // YYYY-MM-DD[]
   createdAt: string;
+}
+
+export type ExpenseKind =
+  | "income"
+  | "expenses"
+  | "subscription"
+  | "billing"
+  | "lending"
+  | "borrow";
+
+export interface ExpenseEntry {
+  id: string;
+  title: string;
+  kind: ExpenseKind;
+  amount: number;
+  date: string;
+  description?: string;
 }
 
 export interface Milestone {
@@ -98,6 +123,10 @@ export interface CalendarEvent {
   kind: CalendarEventKind;
   date: string; // YYYY-MM-DD
   time?: string;
+  description?: string;
+  location?: string;
+  priority?: "low" | "normal" | "high";
+  reminder?: "none" | "15m" | "1h" | "1d";
 }
 
 export interface PluginConfig {
@@ -105,6 +134,7 @@ export interface PluginConfig {
   integrateWithSystem: boolean;
   addToCreateMenu: boolean;
   syncWithInbuiltCalendar: boolean;
+  disabled?: boolean;
 }
 
 export interface ProfileWorkspace {
@@ -123,6 +153,7 @@ export interface ProfileWorkspace {
   installedPlugins?: string[];
   pluginConfigs?: Record<string, PluginConfig>;
   calendarEvents?: CalendarEvent[];
+  expenseEntries?: ExpenseEntry[];
   leftDockWidth: number;
   rightDockWidth: number;
   panels: ToolPanelState[];

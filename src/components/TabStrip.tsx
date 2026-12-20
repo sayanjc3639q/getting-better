@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Calendar,
-  CheckCircle2,
   Compass,
   FileCode2,
   Flame,
+  Pin,
   Plus,
   ShoppingBag,
   SlidersHorizontal,
@@ -15,13 +14,40 @@ import {
   X,
 } from "lucide-react";
 import { BrowserTab, NavSection } from "../types";
+import calendarIconUrl from "../../plugins/calendar/icon.svg";
+import tasksIconUrl from "../../plugins/tasks/icon.svg";
+import expenseIconUrl from "../../plugins/expense/icon.svg";
 
 function renderTabFavicon(section: NavSection) {
   switch (section) {
     case "new_tab":
       return <Compass size={13} className="tab-favicon" />;
     case "tasks":
-      return <CheckCircle2 size={13} className="tab-favicon" />;
+    case "tasks_create":
+      return (
+        <img
+          src={tasksIconUrl}
+          alt="Tasks"
+          style={{ width: 13, height: 13, borderRadius: 3 }}
+        />
+      );
+    case "expense":
+    case "expense_create":
+      return (
+        <img
+          src={expenseIconUrl}
+          alt="Expense"
+          style={{ width: 13, height: 13, borderRadius: 3 }}
+        />
+      );
+    case "tasks_create":
+      return (
+        <img
+          src={tasksIconUrl}
+          alt="Tasks"
+          style={{ width: 13, height: 13, borderRadius: 3 }}
+        />
+      );
     case "task_sheet":
       return <Table2 size={13} className="tab-favicon" />;
     case "habits":
@@ -39,7 +65,14 @@ function renderTabFavicon(section: NavSection) {
     case "plugin_store":
       return <ShoppingBag size={13} className="tab-favicon" />;
     case "calendar":
-      return <Calendar size={13} className="tab-favicon" />;
+    case "calendar_create":
+      return (
+        <img
+          src={calendarIconUrl}
+          alt="Calendar"
+          style={{ width: 13, height: 13, borderRadius: 3 }}
+        />
+      );
   }
 }
 
@@ -49,6 +82,7 @@ interface TabStripProps {
   onSelectTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onTogglePinTab: (tabId: string) => void;
+  onReorderTabs: (fromId: string, toId: string) => void;
   onRefreshTab: (tabId: string) => void;
   onDuplicateTab: (tabId: string) => void;
   onOpenSplitTab: (tabId: string) => void;
@@ -63,6 +97,7 @@ export const TabStrip: React.FC<TabStripProps> = ({
   onSelectTab,
   onCloseTab,
   onTogglePinTab,
+  onReorderTabs,
   onRefreshTab,
   onDuplicateTab,
   onOpenSplitTab,
@@ -70,6 +105,7 @@ export const TabStrip: React.FC<TabStripProps> = ({
   onOpenNewTab,
   onCloseAllTabs,
 }) => {
+  const [dragTabId, setDragTabId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     tabId: string;
     x: number;
@@ -86,12 +122,6 @@ export const TabStrip: React.FC<TabStripProps> = ({
     return () => window.removeEventListener("mousedown", closeAll);
   }, []);
 
-  // Pinned tabs always stay on the left, just like browser tabs
-  const orderedTabs = [
-    ...tabs.filter((t) => t.pinned),
-    ...tabs.filter((t) => !t.pinned),
-  ];
-
   const contextTab = contextMenu
     ? tabs.find((t) => t.id === contextMenu.tabId) ?? null
     : null;
@@ -99,19 +129,30 @@ export const TabStrip: React.FC<TabStripProps> = ({
   return (
     <div className="win-tabstrip" ref={stripRef} role="tablist">
       <div className="win-tabs-scroll">
-        {orderedTabs.map((tab) => {
+        {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
           return (
             <div
               key={tab.id}
               role="tab"
               aria-selected={isActive}
+              draggable
+              onDragStart={() => setDragTabId(tab.id)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (dragTabId && dragTabId !== tab.id) {
+                  onReorderTabs(dragTabId, tab.id);
+                }
+                setDragTabId(null);
+              }}
+              onDragEnd={() => setDragTabId(null)}
               className={`win-tab ${isActive ? "active" : ""} ${
                 tab.pinned ? "pinned" : ""
               } ${tab.hibernated ? "hibernated" : ""}`}
               onClick={() => onSelectTab(tab.id)}
               onContextMenu={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 setContextMenu({ tabId: tab.id, x: e.clientX, y: e.clientY });
               }}
               title={
@@ -124,7 +165,11 @@ export const TabStrip: React.FC<TabStripProps> = ({
 
               <span className="win-tab-title">{tab.title}</span>
 
-              {!tab.pinned && (
+              {tab.pinned ? (
+                <span className="tab-pin-btn is-pinned" title="Pinned">
+                  <Pin size={11} />
+                </span>
+              ) : (
                 <button
                   type="button"
                   className="tab-close-btn"

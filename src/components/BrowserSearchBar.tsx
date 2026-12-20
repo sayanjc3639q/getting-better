@@ -153,7 +153,16 @@ export const BrowserSearchBar: React.FC<BrowserSearchBarProps> = ({
         results.length > 0 ? (i - 1 + results.length) % results.length : 0
       );
     } else if (e.key === "Enter") {
-      if (activeFilePath && onOpenFilePath && query.trim() && query.trim() !== activeFilePath) {
+      const trimmed = query.trim().toLowerCase();
+      if (trimmed === "system://plugin.calendar" || trimmed === "system://plugin.calender") {
+        e.preventDefault();
+        setOpen(false);
+        onNavigate("calendar");
+      } else if (trimmed === "system://plugin.tasks" || trimmed === "system://plugin.task") {
+        e.preventDefault();
+        setOpen(false);
+        onNavigate("tasks");
+      } else if (activeFilePath && onOpenFilePath && query.trim() && query.trim() !== activeFilePath) {
         e.preventDefault();
         setOpen(false);
         onOpenFilePath(query.trim());

@@ -159,6 +159,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <option value="light">Chromium Light</option>
             <option value="dark">Chromium Dark</option>
             <option value="classic">Windows Classic (2006-2007)</option>
+            <option value="windows10">Windows 10</option>
+            <option value="macos">macOS</option>
+            <option value="ubuntu">Ubuntu</option>
           </select>
         </div>
 

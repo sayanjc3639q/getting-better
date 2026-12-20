@@ -152,6 +152,14 @@ export function createTab(section: NavSection, pinned = false): BrowserTab {
       pinned,
     };
   }
+  if (section === "expense") {
+    return {
+      id: createId("tab"),
+      section: "expense",
+      title: "Expense",
+      pinned,
+    };
+  }
   const meta = FEATURE_CATALOG.find((f) => f.section === section);
   return {
     id: createId("tab"),
