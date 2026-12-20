@@ -1820,6 +1820,7 @@ textarea:focus {
 }
 
 @media (max-width: 860px) {
+
   .stats-grid,
   .overview-columns,
   .goals-grid,
@@ -2204,7 +2205,7 @@ input,
   width: 100%;
 }
 
-.win-submenu-wrapper > .win-dropdown-item {
+.win-submenu-wrapper>.win-dropdown-item {
   width: calc(100% - 8px);
 }
 
@@ -2443,4 +2444,1140 @@ input,
   border-radius: 4px;
   background: var(--surface);
   border: 1px solid var(--border);
+}
+
+/* Wider Chromium Tabs that shrink when more tabs are open */
+.win-tabs-scroll {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.win-tab {
+  flex: 1 1 200px;
+  max-width: 240px;
+  min-width: 72px;
+}
+
+.win-tab-title {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
+/* Executive Plugin Store Page */
+.store-page {
+  min-height: 100%;
+  padding: 8px 4px 24px;
+}
+
+.store-inner {
+  max-width: 1020px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.store-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.store-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.store-hero-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.store-title {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.store-subtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.store-count-pill {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.store-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.store-categories {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 4px;
+  border-radius: 10px;
+}
+
+.store-cat-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 5px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.store-cat-btn:hover {
+  color: var(--text);
+  background: var(--omnibar-bg);
+}
+
+.store-cat-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .store-cat-btn.active {
+  color: #202124;
+}
+
+.store-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 12px;
+  min-width: 240px;
+}
+
+.store-search input {
+  border: none;
+  background: transparent;
+  padding: 6px 0;
+  width: 100%;
+}
+
+.store-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.store-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.store-card:hover {
+  border-color: var(--border-dark);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.store-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.store-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.store-card-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.store-card-icon {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.store-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.store-card-title {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.store-version-badge {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.store-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.store-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.store-verified-icon {
+  color: var(--accent);
+}
+
+.store-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.store-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--accent);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .store-btn-primary {
+  color: #202124;
+}
+
+.store-btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.store-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.store-btn-ghost:hover:not(:disabled) {
+  background: var(--omnibar-bg);
+}
+
+.store-btn-ghost:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.store-card-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.store-feature-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.store-feature-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.store-empty {
+  text-align: center;
+  padding: 36px 20px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+@media (max-width: 860px) {
+  .store-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Full-width Plugin Store */
+.store-inner {
+  max-width: none;
+  width: 100%;
+}
+
+.store-grid {
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+}
+
+/* Professional Plugin Setup Dialog */
+.setup-dialog {
+  width: 460px;
+}
+
+.setup-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.setup-dialog-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setup-dialog-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.setup-dialog-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.setup-dialog-title {
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.setup-dialog-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.setup-dialog-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setup-option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.setup-option-card:hover:not(.locked) {
+  border-color: var(--accent);
+}
+
+.setup-option-card.locked {
+  opacity: 0.78;
+  cursor: default;
+}
+
+.setup-option-card input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.setup-option-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-option-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.setup-option-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  line-height: 1.45;
+}
+
+.setup-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.store-card-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* Manage Installed Plugins Clean Table */
+.manage-table-wrap {
+  width: 100%;
+}
+
+.manage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.manage-table th {
+  text-align: left;
+  padding: 10px 16px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.manage-table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.manage-table tbody tr:hover {
+  background: var(--omnibar-bg);
+}
+
+.manage-plugin-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.manage-plugin-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.store-btn-primary,
+.store-btn-ghost {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.store-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: var(--danger);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.store-btn-danger:hover {
+  opacity: 0.9;
+}
+
+/* 3-Column Full-Height Calendar Layout */
+.cal3-layout {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 310px 210px;
+  gap: 12px;
+  padding-left: 4px;
+}
+
+.cal3-grid-pane,
+.cal3-schedule-pane,
+.cal3-access-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  gap: 10px;
+}
+
+.cal3-grid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cal3-month-label {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.cal3-month-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto repeat(6, 1fr);
+  gap: 6px;
+}
+
+.cal3-cell {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.cal3-cell.empty {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+}
+
+.cal3-cell.today {
+  border-color: var(--accent);
+}
+
+.cal3-cell.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.cal3-year-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.cal3-week-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  min-height: 0;
+}
+
+.cal3-day-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.cal3-day-big {
+  font-size: 24px;
+  color: var(--text);
+}
+
+.cal3-pane-title {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cal3-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cal3-add-row {
+  display: flex;
+  gap: 6px;
+}
+
+.cal3-add-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.cal3-schedule-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cal3-today-card {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  text-align: center;
+}
+
+.cal3-today-num {
+  font-size: 28px;
+  line-height: 1.15;
+  margin: 2px 0;
+  color: var(--accent);
+}
+
+.cal3-access-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cal3-toggle-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Smooth GPU-only App Animations (Emil Kowalski / animate skill) */
+@keyframes gb-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gb-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes gb-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.win-dropdown {
+  transform-origin: top left;
+  animation: gb-menu-in 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.win-dialog {
+  animation: gb-dialog-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+button,
+.cal3-cell,
+.store-card {
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 120ms ease,
+    border-color 120ms ease,
+    opacity 120ms ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Windows 10, macOS, and Ubuntu Themes */
+:root[data-theme="windows10"] {
+  --bg: #f0f0f0;
+  --frame-bg: #0063b1;
+  --surface: #ffffff;
+  --surface-alt: #ffffff;
+  --chrome: #e5e5e5;
+  --tab-bg: rgba(255, 255, 255, 0.14);
+  --tab-hover: rgba(255, 255, 255, 0.25);
+  --tab-active: #ffffff;
+  --omnibar-bg: #ffffff;
+  --border: #c8c8c8;
+  --border-dark: #8a8a8a;
+  --text: #000000;
+  --text-muted: #555555;
+  --accent: #0078d7;
+  --accent-hover: #005a9e;
+  --accent-soft: #cde6f7;
+  --radius-card: 0px;
+  --radius-ctrl: 0px;
+  --radius-tab: 0px;
+  --shadow: none;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+:root[data-theme="windows10"] .win-menubar,
+:root[data-theme="windows10"] .win-menu-trigger,
+:root[data-theme="windows10"] .win-caption-btn,
+:root[data-theme="windows10"] .win-tab:not(.active),
+:root[data-theme="windows10"] .win-new-tab-btn,
+:root[data-theme="windows10"] .win-tool-btn {
+  color: #ffffff;
+}
+
+:root[data-theme="windows10"] .win-omnibar {
+  border-radius: 0px;
+  border: 1px solid #8a8a8a;
+}
+
+:root[data-theme="macos"] {
+  --bg: rgba(255, 255, 255, 0.22);
+  --frame-bg: rgba(255, 255, 255, 0.28);
+  --surface: rgba(255, 255, 255, 0.56);
+  --surface-alt: rgba(255, 255, 255, 0.62);
+  --chrome: rgba(255, 255, 255, 0.42);
+  --tab-bg: rgba(255, 255, 255, 0.14);
+  --tab-hover: rgba(255, 255, 255, 0.34);
+  --tab-active: rgba(255, 255, 255, 0.58);
+  --omnibar-bg: rgba(255, 255, 255, 0.46);
+  --border: rgba(255, 255, 255, 0.48);
+  --border-dark: rgba(160, 170, 185, 0.45);
+  --text: #111827;
+  --text-muted: #4b5563;
+  --accent: #007aff;
+  --accent-hover: #0051d5;
+  --accent-soft: rgba(0, 122, 255, 0.16);
+  --radius-card: 16px;
+  --radius-ctrl: 10px;
+  --radius-tab: 10px;
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+}
+
+:root[data-theme="macos"],
+:root[data-theme="macos"] body,
+:root[data-theme="macos"] #root {
+  background: transparent !important;
+}
+
+:root[data-theme="macos"] .win-app-frame,
+:root[data-theme="macos"] .win-workspace-body,
+:root[data-theme="macos"] .win-dock-stage {
+  background: transparent !important;
+}
+
+:root[data-theme="macos"] .win-menubar,
+:root[data-theme="macos"] .win-tabstrip {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme="macos"] .win-browser-navbar,
+:root[data-theme="macos"] .win-statusbar {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+:root[data-theme="macos"] .panel,
+:root[data-theme="macos"] .store-card {
+  background: rgba(255, 255, 255, 0.52);
+}
+
+:root[data-theme="macos"] .win-dropdown,
+:root[data-theme="macos"] .win-dialog {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(20px);
+}
+
+:root[data-theme="ubuntu"] {
+  --bg: #1e1e20;
+  --frame-bg: #2c001e;
+  --surface: #2a2a2d;
+  --surface-alt: #2a2a2d;
+  --chrome: #343438;
+  --tab-bg: transparent;
+  --tab-hover: rgba(255, 255, 255, 0.12);
+  --tab-active: #2a2a2d;
+  --omnibar-bg: #1e1e20;
+  --border: #3d3d42;
+  --border-dark: #525259;
+  --text: #f3f3f3;
+  --text-muted: #a6a6ad;
+  --accent: #e95420;
+  --accent-hover: #f06a3a;
+  --accent-soft: rgba(233, 84, 32, 0.2);
+  --radius-card: 8px;
+  --radius-ctrl: 6px;
+  --radius-tab: 6px;
+  font-family: "Ubuntu", "Segoe UI", sans-serif;
+}
+
+:root[data-theme="ubuntu"] .win-menubar,
+:root[data-theme="ubuntu"] .win-menu-trigger,
+:root[data-theme="ubuntu"] .win-caption-btn,
+:root[data-theme="ubuntu"] .win-tab:not(.active),
+:root[data-theme="ubuntu"] .win-new-tab-btn,
+:root[data-theme="ubuntu"] .win-tool-btn {
+  color: #f7f7f7;
+}
+
+/* Year View Mini Month Calendars */
+.cal3-year-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.cal3-year-card:hover {
+  border-color: var(--accent);
+}
+
+.cal3-year-card-title {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.cal3-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+  font-size: 10px;
+}
+
+.cal3-mini-wd {
+  color: var(--text-muted);
+}
+
+.cal3-mini-day {
+  padding: 2px 0;
+  border-radius: 4px;
+}
+
+.cal3-mini-day.today {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.cal3-mini-day.selected:not(.today) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Smooth Calendar View-Switch Transition */
+.cal3-view-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: gb-cal-switch 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gb-cal-switch {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Directional Slide & Hierarchy Zoom Animations */
+.cal3-view-stage.anim-zoom-in {
+  animation: gb-cal-zoom-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cal3-view-stage.anim-zoom-out {
+  animation: gb-cal-zoom-out 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cal3-view-stage.anim-slide-next {
+  animation: gb-cal-slide-next 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cal3-view-stage.anim-slide-prev {
+  animation: gb-cal-slide-prev 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gb-cal-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes gb-cal-zoom-out {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes gb-cal-slide-next {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes gb-cal-slide-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Eliminate submenu hover gap */
+.win-submenu {
+  margin-left: -2px;
+}
+
+.win-submenu-left {
+  margin-right: -2px;
+}
+
+/* Calendar Create/Edit 2-Column View */
+.cal-create-layout {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 14px;
+}
+
+.cal-create-list-pane,
+.cal-create-editor-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 12px;
+}
+
+.cal-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 520px;
+}
+
+.cal-create-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.cal-create-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Apple-Inspired Calendar Create/Edit Layout */
+.cal-create-layout {
+  grid-template-columns: 1fr 480px;
+}
+
+.cal-create-list-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cal-apple-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 100ms ease;
+}
+
+.cal-apple-row:hover {
+  border-color: var(--border-dark);
+}
+
+.cal-apple-row:active {
+  transform: scale(0.99);
+}
+
+.cal-apple-row.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.cal-apple-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.cal-apple-row-title {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cal-apple-row-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-create-editor-pane {
+  overflow-y: auto;
+}
+
+.cal-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cal-char-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-create-form textarea {
+  resize: none;
 }

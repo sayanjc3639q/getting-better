@@ -7,13 +7,12 @@ import { ToolPanelWindow } from "./components/DockablePanels";
 import { FileViewer, OpenedFileData } from "./components/FileViewer";
 import { PluginStoreView } from "./components/PluginStoreView";
 import { CalendarView } from "../plugins/calendar/CalendarView";
+import { CalendarCreateView } from "../plugins/calendar/CalendarCreateView";
+import { TasksPluginView } from "../plugins/tasks/TasksPluginView";
+import { TaskCreateView } from "../plugins/tasks/TaskCreateView";
+import { ExpenseView } from "../plugins/expense/ExpenseView";
+import { ExpenseCreateView } from "../plugins/expense/ExpenseCreateView";
 import { NewTabView } from "./components/NewTabView";
-import { TasksView } from "./components/TasksView";
-import { TaskSheetView } from "./components/TaskSheetView";
-import { HabitsView } from "./components/HabitsView";
-import { GoalsView } from "./components/GoalsView";
-import { NotesView } from "./components/NotesView";
-import { FocusView } from "./components/FocusView";
 import { SettingsView } from "./components/SettingsView";
 import {
   FEATURE_CATALOG,
@@ -28,6 +27,7 @@ import {
 import {
   AppStore,
   CalendarEventKind,
+  ExpenseKind,
   NavSection,
   NoteItem,
   PanelDockMode,
@@ -56,8 +56,15 @@ export function App() {
   const [createDueDate, setCreateDueDate] = useState(getTodayISO());
   const [statusMessage, setStatusMessage] = useState("Ready");
   const [performanceMode, setPerformanceMode] = useState(false);
-  const [calendarInitialKind, setCalendarInitialKind] = useState<CalendarEventKind>("task");
+  const calendarInitialKind: CalendarEventKind = "task";
+  const taskInitialCategory = "Personal";
   const [refreshNonce, setRefreshNonce] = useState<Record<string, number>>({});
+  const [appContextMenu, setAppContextMenu] = useState<{
+    x: number;
+    y: number;
+    isEditable: boolean;
+    hasSelection: boolean;
+  } | null>(null);
   const [openedFiles, setOpenedFiles] = useState<Record<string, OpenedFileData>>({});
   const [pendingPathChange, setPendingPathChange] = useState<{
     tabId: string;
@@ -111,6 +118,11 @@ export function App() {
   useEffect(() => {
     if (!activeProfile) return;
     document.documentElement.setAttribute("data-theme", activeProfile.theme);
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      invoke("set_glass_effect", {
+        enabled: activeProfile.theme === "macos",
+      }).catch(() => {});
+    }
   }, [activeProfile?.theme]);
 
   const updateActiveProfile = useCallback(
@@ -272,6 +284,12 @@ export function App() {
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };
+
+  useEffect(() => {
+    const closeMenu = () => setAppContextMenu(null);
+    window.addEventListener("mousedown", closeMenu);
+    return () => window.removeEventListener("mousedown", closeMenu);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -480,13 +498,6 @@ export function App() {
     }));
   };
 
-  const deleteTask = (id: string) => {
-    updateActiveProfile((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== id),
-    }));
-  };
-
   const addHabit = (name: string, category: string, targetPerWeek: number) => {
     updateActiveProfile((prev) => ({
       ...prev,
@@ -501,29 +512,6 @@ export function App() {
           createdAt: new Date().toISOString(),
         },
       ],
-    }));
-  };
-
-  const toggleHabitDate = (id: string, isoDate: string) => {
-    updateActiveProfile((prev) => ({
-      ...prev,
-      habits: prev.habits.map((h) => {
-        if (h.id !== id) return h;
-        const exists = h.completedDates.includes(isoDate);
-        return {
-          ...h,
-          completedDates: exists
-            ? h.completedDates.filter((d) => d !== isoDate)
-            : [...h.completedDates, isoDate],
-        };
-      }),
-    }));
-  };
-
-  const deleteHabit = (id: string) => {
-    updateActiveProfile((prev) => ({
-      ...prev,
-      habits: prev.habits.filter((h) => h.id !== id),
     }));
   };
 
@@ -547,46 +535,6 @@ export function App() {
         },
         ...prev.goals,
       ],
-    }));
-  };
-
-  const deleteGoal = (id: string) => {
-    updateActiveProfile((prev) => ({
-      ...prev,
-      goals: prev.goals.filter((g) => g.id !== id),
-    }));
-  };
-
-  const addMilestone = (goalId: string, title: string) => {
-    updateActiveProfile((prev) => ({
-      ...prev,
-      goals: prev.goals.map((g) =>
-        g.id === goalId
-          ? {
-              ...g,
-              milestones: [
-                ...g.milestones,
-                { id: createId("ms"), title, completed: false },
-              ],
-            }
-          : g
-      ),
-    }));
-  };
-
-  const toggleMilestone = (goalId: string, milestoneId: string) => {
-    updateActiveProfile((prev) => ({
-      ...prev,
-      goals: prev.goals.map((g) =>
-        g.id === goalId
-          ? {
-              ...g,
-              milestones: g.milestones.map((m) =>
-                m.id === milestoneId ? { ...m, completed: !m.completed } : m
-              ),
-            }
-          : g
-      ),
     }));
   };
 
@@ -616,15 +564,22 @@ export function App() {
     }));
   };
 
-  const deleteNote = (id: string) => {
-    updateActiveProfile((prev) => ({
-      ...prev,
-      notes: prev.notes.filter((n) => n.id !== id),
-    }));
-  };
-
   return (
-    <div className="win-app-frame">
+    <div
+      className="win-app-frame"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const target = e.target as HTMLElement;
+        const isEditable =
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable;
+        const hasSelection = Boolean(window.getSelection()?.toString());
+        const x = Math.min(e.clientX, window.innerWidth - 230);
+        const y = Math.min(e.clientY, window.innerHeight - 260);
+        setAppContextMenu({ x, y, isEditable, hasSelection });
+      }}
+    >
       <MenuBar
         profiles={store.profiles}
         activeProfile={activeProfile}
@@ -636,8 +591,91 @@ export function App() {
         onCreateProfile={() => setNewProfileModalOpen(true)}
         onOpenTab={openOrFocusTab}
         onOpenCalendarKind={(kind) => {
-          setCalendarInitialKind(kind);
-          openOrFocusTab("calendar");
+          const titleMap: Record<CalendarEventKind, string> = {
+            important_date: "Dates",
+            meeting: "Meetings",
+            deadline: "Deadlines",
+            task: "Tasks",
+          };
+          const tab = createTab("calendar_create", false);
+          tab.title = `Calendar · ${titleMap[kind]}`;
+          tab.createKind = kind;
+          updateActiveProfile((prev) => {
+            const active = prev.openTabs.find((t) => t.id === prev.activeTabId);
+            if (active && active.section === "new_tab") {
+              return {
+                ...prev,
+                openTabs: prev.openTabs.map((t) =>
+                  t.id === active.id
+                    ? { ...t, section: "calendar_create", title: tab.title, createKind: kind }
+                    : t
+                ),
+              };
+            }
+            return {
+              ...prev,
+              openTabs: [...prev.openTabs, tab],
+              activeTabId: tab.id,
+            };
+          });
+          setStatusMessage(`Opened ${tab.title}`);
+        }}
+        onOpenTaskPreset={(category) => {
+          const slug = category === "Personal" ? "new" : category.toLowerCase();
+          const tab = createTab("tasks_create", false);
+          tab.title = `Task · ${category === "Personal" ? "New" : category}`;
+          tab.createTaskCategory = category;
+          updateActiveProfile((prev) => {
+            const active = prev.openTabs.find((t) => t.id === prev.activeTabId);
+            if (active && active.section === "new_tab") {
+              return {
+                ...prev,
+                openTabs: prev.openTabs.map((t) =>
+                  t.id === active.id
+                    ? { ...t, section: "tasks_create", title: tab.title, createTaskCategory: category }
+                    : t
+                ),
+              };
+            }
+            return {
+              ...prev,
+              openTabs: [...prev.openTabs, tab],
+              activeTabId: tab.id,
+            };
+          });
+          setStatusMessage(`Opened system://plugin.tasks/create/${slug}`);
+        }}
+        onOpenExpenseKind={(kind) => {
+          const labelMap: Record<ExpenseKind, string> = {
+            income: "Income",
+            expenses: "Expenses",
+            subscription: "Subscription",
+            billing: "Billing",
+            lending: "Lending",
+            borrow: "Borrow",
+          };
+          const tab = createTab("expense_create", false);
+          tab.title = `Expense · ${labelMap[kind]}`;
+          tab.createExpenseKind = kind;
+          updateActiveProfile((prev) => {
+            const active = prev.openTabs.find((t) => t.id === prev.activeTabId);
+            if (active && active.section === "new_tab") {
+              return {
+                ...prev,
+                openTabs: prev.openTabs.map((t) =>
+                  t.id === active.id
+                    ? { ...t, section: "expense_create", title: tab.title, createExpenseKind: kind }
+                    : t
+                ),
+              };
+            }
+            return {
+              ...prev,
+              openTabs: [...prev.openTabs, tab],
+              activeTabId: tab.id,
+            };
+          });
+          setStatusMessage(`Opened system://plugin.expense/create/${kind}`);
         }}
         onTogglePinActiveTab={() => {
           if (activeTab) togglePinTab(activeTab.id);
@@ -803,6 +841,17 @@ export function App() {
         }
         onCloseTab={closeTab}
         onTogglePinTab={togglePinTab}
+        onReorderTabs={(fromId, toId) => {
+          updateActiveProfile((prev) => {
+            const list = [...prev.openTabs];
+            const fromIdx = list.findIndex((t) => t.id === fromId);
+            const toIdx = list.findIndex((t) => t.id === toId);
+            if (fromIdx === -1 || toIdx === -1) return prev;
+            const [moved] = list.splice(fromIdx, 1);
+            list.splice(toIdx, 0, moved);
+            return { ...prev, openTabs: list };
+          });
+        }}
         onRefreshTab={(tabId) => {
           setRefreshNonce((prev) => ({
             ...prev,
@@ -867,6 +916,28 @@ export function App() {
         activeFilePath={
           activeTab?.section === "file_viewer"
             ? openedFiles[activeTab.id]?.path
+            : activeTab?.section === "calendar"
+            ? "system://plugin.calendar"
+            : activeTab?.section === "calendar_create"
+            ? `system://plugin.calendar/create/${
+                activeTab.createKind === "important_date"
+                  ? "dates"
+                  : activeTab.createKind === "meeting"
+                  ? "meetings"
+                  : "deadlines"
+              }`
+            : activeTab?.section === "tasks"
+            ? "system://plugin.tasks"
+            : activeTab?.section === "tasks_create"
+            ? `system://plugin.tasks/create/${
+                activeTab.createTaskCategory === "Personal" || !activeTab.createTaskCategory
+                  ? "new"
+                  : activeTab.createTaskCategory.toLowerCase()
+              }`
+            : activeTab?.section === "expense"
+            ? "system://plugin.expense"
+            : activeTab?.section === "expense_create"
+            ? `system://plugin.expense/create/${activeTab.createExpenseKind ?? "expenses"}`
             : undefined
         }
         showHomeButton={activeProfile.showHomeButton}
@@ -1048,15 +1119,51 @@ export function App() {
               setStatusMessage(`Installed ${config.id} plugin`);
             }}
             onUninstallPlugin={(pluginId) => {
-              updateActiveProfile((prev) => ({
-                ...prev,
-                installedPlugins: (prev.installedPlugins ?? []).filter(
-                  (id) => id !== pluginId
-                ),
-              }));
+              updateActiveProfile((prev) => {
+                const remainingTabs = prev.openTabs.filter(
+                  (t) => t.section !== pluginId
+                );
+                const ensuredTabs =
+                  remainingTabs.length > 0
+                    ? remainingTabs
+                    : [createTab("new_tab", false)];
+                const nextActive = ensuredTabs.some((t) => t.id === prev.activeTabId)
+                  ? prev.activeTabId
+                  : ensuredTabs[0].id;
+                const nextSplit = ensuredTabs.some((t) => t.id === prev.splitTabId)
+                  ? prev.splitTabId
+                  : undefined;
+
+                return {
+                  ...prev,
+                  installedPlugins: (prev.installedPlugins ?? []).filter(
+                    (id) => id !== pluginId
+                  ),
+                  openTabs: ensuredTabs,
+                  activeTabId: nextActive,
+                  splitTabId: nextSplit,
+                };
+              });
               setStatusMessage(`Uninstalled ${pluginId} plugin`);
             }}
             onOpenCalendar={() => openOrFocusTab("calendar")}
+            onOpenTasks={() => openOrFocusTab("tasks")}
+            onOpenExpense={() => openOrFocusTab("expense")}
+          />
+        )}
+
+        {activeTab?.section === "tasks" && (
+          <TasksPluginView
+            tasks={activeProfile.tasks}
+            initialCategory={taskInitialCategory}
+            onAddTask={addTask}
+            onToggleTask={toggleTask}
+            onDeleteTask={(id) =>
+              updateActiveProfile((prev) => ({
+                ...prev,
+                tasks: prev.tasks.filter((t) => t.id !== id),
+              }))
+            }
           />
         )}
 
@@ -1083,53 +1190,107 @@ export function App() {
           />
         )}
 
-        {activeTab?.section === "tasks" && (
-          <TasksView
+        {activeTab?.section === "calendar_create" && (
+          <CalendarCreateView
+            kind={activeTab.createKind ?? "important_date"}
+            events={activeProfile.calendarEvents ?? []}
+            onSaveEvent={(ev) => {
+              const id = ev.id ?? createId("cal");
+              updateActiveProfile((prev) => {
+                const list = prev.calendarEvents ?? [];
+                const exists = list.some((item) => item.id === id);
+                return {
+                  ...prev,
+                  calendarEvents: exists
+                    ? list.map((item) => (item.id === id ? { ...ev, id } : item))
+                    : [...list, { ...ev, id }],
+                };
+              });
+              setStatusMessage(ev.id ? "Updated calendar item" : "Created calendar item");
+              return id;
+            }}
+            onDeleteEvent={(id) => {
+              updateActiveProfile((prev) => ({
+                ...prev,
+                calendarEvents: (prev.calendarEvents ?? []).filter((e) => e.id !== id),
+              }));
+            }}
+          />
+        )}
+
+        {activeTab?.section === "tasks_create" && (
+          <TaskCreateView
+            category={activeTab.createTaskCategory ?? "Personal"}
             tasks={activeProfile.tasks}
-            onAddTask={addTask}
-            onToggleTask={toggleTask}
-            onDeleteTask={deleteTask}
+            onSaveTask={(task) => {
+              const id = task.id ?? createId("task");
+              updateActiveProfile((prev) => {
+                const exists = prev.tasks.some((t) => t.id === id);
+                return {
+                  ...prev,
+                  tasks: exists
+                    ? prev.tasks.map((t) =>
+                        t.id === id ? { ...t, ...task, id } : t
+                      )
+                    : [
+                        {
+                          ...task,
+                          id,
+                          createdAt: new Date().toISOString(),
+                        },
+                        ...prev.tasks,
+                      ],
+                };
+              });
+              setStatusMessage(task.id ? "Updated task" : "Created task");
+              return id;
+            }}
+            onDeleteTask={(id) =>
+              updateActiveProfile((prev) => ({
+                ...prev,
+                tasks: prev.tasks.filter((t) => t.id !== id),
+              }))
+            }
           />
         )}
 
-        {activeTab?.section === "task_sheet" && (
-          <TaskSheetView tasks={activeProfile.tasks} />
-        )}
-
-        {activeTab?.section === "habits" && (
-          <HabitsView
-            habits={activeProfile.habits}
-            onAddHabit={addHabit}
-            onToggleHabitDate={toggleHabitDate}
-            onDeleteHabit={deleteHabit}
+        {activeTab?.section === "expense" && (
+          <ExpenseView
+            entries={activeProfile.expenseEntries ?? []}
+            onDeleteEntry={(id) =>
+              updateActiveProfile((prev) => ({
+                ...prev,
+                expenseEntries: (prev.expenseEntries ?? []).filter((e) => e.id !== id),
+              }))
+            }
           />
         )}
 
-        {activeTab?.section === "goals" && (
-          <GoalsView
-            goals={activeProfile.goals}
-            onAddGoal={addGoal}
-            onDeleteGoal={deleteGoal}
-            onAddMilestone={addMilestone}
-            onToggleMilestone={toggleMilestone}
-          />
-        )}
-
-        {activeTab?.section === "notes" && (
-          <NotesView
-            notes={activeProfile.notes}
-            onAddNote={addNote}
-            onUpdateNote={updateNote}
-            onDeleteNote={deleteNote}
-          />
-        )}
-
-        {activeTab?.section === "focus" && (
-          <FocusView
-            tasks={activeProfile.tasks}
-            focusSessionsCompleted={activeProfile.focusSessionsCompleted}
-            focusMinutesCompleted={activeProfile.focusMinutesCompleted}
-            onCompleteSession={handleCompleteSession}
+        {activeTab?.section === "expense_create" && (
+          <ExpenseCreateView
+            kind={activeTab.createExpenseKind ?? "expenses"}
+            entries={activeProfile.expenseEntries ?? []}
+            onSaveEntry={(entry) => {
+              const id = entry.id ?? createId("exp");
+              updateActiveProfile((prev) => {
+                const list = prev.expenseEntries ?? [];
+                const exists = list.some((e) => e.id === id);
+                return {
+                  ...prev,
+                  expenseEntries: exists
+                    ? list.map((e) => (e.id === id ? { ...entry, id } : e))
+                    : [...list, { ...entry, id }],
+                };
+              });
+              setStatusMessage(entry.id ? "Updated expense entry" : "Created expense entry");
+              return id;
+            }}
+            onDeleteEntry={(id) =>
+              updateActiveProfile((prev) => ({
+                ...prev,
+                expenseEntries: (prev.expenseEntries ?? []).filter((e) => e.id !== id),
+              }))
+            }
           />
         )}
 
@@ -1351,6 +1512,147 @@ export function App() {
         </div>
         <div className="status-pane">Ctrl+1..7 Open Tab &middot; Ctrl+W Close</div>
       </footer>
+
+      {appContextMenu && (
+        <div
+          className="win-dropdown tab-context-menu"
+          style={{ left: appContextMenu.x, top: appContextMenu.y }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          {(appContextMenu.isEditable || appContextMenu.hasSelection) && (
+            <>
+              {appContextMenu.isEditable && (
+                <button
+                  type="button"
+                  className="win-dropdown-item"
+                  onClick={() => {
+                    document.execCommand("cut");
+                    setAppContextMenu(null);
+                  }}
+                >
+                  <span>Cut</span>
+                  <span className="menu-accel">Ctrl+X</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="win-dropdown-item"
+                onClick={() => {
+                  document.execCommand("copy");
+                  setAppContextMenu(null);
+                }}
+              >
+                <span>Copy</span>
+                <span className="menu-accel">Ctrl+C</span>
+              </button>
+              {appContextMenu.isEditable && (
+                <button
+                  type="button"
+                  className="win-dropdown-item"
+                  onClick={() => {
+                    document.execCommand("paste");
+                    setAppContextMenu(null);
+                  }}
+                >
+                  <span>Paste</span>
+                  <span className="menu-accel">Ctrl+V</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="win-dropdown-item"
+                onClick={() => {
+                  document.execCommand("selectAll");
+                  setAppContextMenu(null);
+                }}
+              >
+                <span>Select All</span>
+                <span className="menu-accel">Ctrl+A</span>
+              </button>
+              <div className="win-dropdown-sep" />
+            </>
+          )}
+          <button
+            type="button"
+            className="win-dropdown-item"
+            onClick={() => {
+              const nt = createTab("new_tab", false);
+              updateActiveProfile((prev) => ({
+                ...prev,
+                openTabs: [...prev.openTabs, nt],
+                activeTabId: nt.id,
+              }));
+              setAppContextMenu(null);
+            }}
+          >
+            <span>New Tab</span>
+            <span className="menu-accel">Ctrl+1</span>
+          </button>
+          <button
+            type="button"
+            className="win-dropdown-item"
+            onClick={() => {
+              if (activeTab) {
+                setRefreshNonce((prev) => ({
+                  ...prev,
+                  [activeTab.id]: (prev[activeTab.id] ?? 0) + 1,
+                }));
+              }
+              setAppContextMenu(null);
+            }}
+          >
+            <span>Refresh Tab</span>
+          </button>
+          <button
+            type="button"
+            className="win-dropdown-item"
+            onClick={() => {
+              setAppContextMenu(null);
+              if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+                invoke<string | null>("pick_local_file")
+                  .then((pickedPath) => {
+                    if (!pickedPath) return;
+                    const tab = createTab("file_viewer", false);
+                    updateActiveProfile((prev) => ({
+                      ...prev,
+                      openTabs: [...prev.openTabs, tab],
+                      activeTabId: tab.id,
+                    }));
+                    loadPathIntoTab(tab.id, pickedPath);
+                  })
+                  .catch(() => {});
+              } else {
+                importInputRef.current?.click();
+              }
+            }}
+          >
+            <span>Open File...</span>
+            <span className="menu-accel">Ctrl+O</span>
+          </button>
+          <div className="win-dropdown-sep" />
+          <button
+            type="button"
+            className="win-dropdown-item"
+            onClick={() => {
+              openOrFocusTab("plugin_store");
+              setAppContextMenu(null);
+            }}
+          >
+            <span>Plugin Store</span>
+          </button>
+          <button
+            type="button"
+            className="win-dropdown-item"
+            onClick={() => {
+              openOrFocusTab("settings");
+              setAppContextMenu(null);
+            }}
+          >
+            <span>Settings</span>
+            <span className="menu-accel">Ctrl+2</span>
+          </button>
+        </div>
+      )}
 
       {pendingPathChange && (
         <div
