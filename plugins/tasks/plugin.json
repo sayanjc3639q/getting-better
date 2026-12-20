@@ -1,0 +1,10 @@
+{
+  "id": "tasks",
+  "name": "TASKS",
+  "author": "System",
+  "verified": true,
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "entry": "TasksPluginView.tsx",
+  "features": ["Priorities", "Categories", "Due Dates", "Filters", "Search"]
+}

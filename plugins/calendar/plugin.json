@@ -4,6 +4,7 @@
   "author": "System",
   "verified": true,
   "version": "1.0.0",
+  "icon": "icon.svg",
   "entry": "CalendarView.tsx",
   "views": ["year", "month", "week", "day"],
   "eventKinds": ["task", "meeting", "important_date", "deadline"]

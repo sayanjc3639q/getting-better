@@ -1,0 +1,10 @@
+{
+  "id": "expense",
+  "name": "EXPENSE",
+  "author": "System",
+  "verified": true,
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "entry": "ExpenseView.tsx",
+  "features": ["Table View", "Income", "Expenses", "Subscriptions", "Billing", "Lending", "Borrow"]
+}

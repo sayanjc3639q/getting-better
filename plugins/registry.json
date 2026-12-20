@@ -9,6 +9,29 @@
       "category": "Productivity",
       "description": "Full Year, Month, Week, and Day calendar with Tasks, Meetings, Important Dates, and Deadlines.",
       "features": "Year · Month · Week · Day · Tasks · Meetings · Important Dates",
+      "icon": "icon.svg",
+      "version": "1.0.0"
+    },
+    {
+      "id": "tasks",
+      "name": "TASKS",
+      "author": "System",
+      "verified": true,
+      "category": "Productivity",
+      "description": "Manage tasks with priorities, categories, due dates, filters, and instant search.",
+      "features": "Priorities · Categories · Due Dates · Filters · Search",
+      "icon": "icon.svg",
+      "version": "1.0.0"
+    },
+    {
+      "id": "expense",
+      "name": "EXPENSE",
+      "author": "System",
+      "verified": true,
+      "category": "Productivity",
+      "description": "Track Income, Expenses, Subscriptions, Billing, Lending, and Borrow in a clean table.",
+      "features": "Table View · Income · Expenses · Subscription · Billing · Lending · Borrow",
+      "icon": "icon.svg",
       "version": "1.0.0"
     }
   ]

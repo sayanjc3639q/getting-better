@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="moneyBg" x1="4" y1="2" x2="60" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="55%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#0F766E" />
+    </linearGradient>
+    <linearGradient id="moneyGloss" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02" />
+    </linearGradient>
+    <linearGradient id="coinGold" x1="38" y1="14" x2="52" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#moneyBg)" />
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#moneyGloss)" />
+  <rect x="2.5" y="2.5" width="59" height="59" rx="15.5" stroke="#FFFFFF" stroke-opacity="0.25" />
+
+  <rect x="16" y="39" width="6" height="10" rx="2" fill="#A7F3D0" fill-opacity="0.45" />
+  <rect x="25" y="32" width="6" height="17" rx="2" fill="#A7F3D0" fill-opacity="0.65" />
+  <rect x="34" y="25" width="6" height="24" rx="2" fill="#A7F3D0" fill-opacity="0.85" />
+
+  <path d="M16 33L27 25L34 29L47 17" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M41.5 17H47V22.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+
+  <circle cx="45" cy="43" r="8.5" fill="url(#coinGold)" stroke="#065F46" stroke-width="2" />
+  <path d="M45 38.8V47.2M42.8 41.2C42.8 40.2 43.8 39.5 45 39.5C46.2 39.5 47.2 40.2 47.2 41.2C47.2 42.3 46.1 42.7 45 43C43.9 43.3 42.8 43.7 42.8 44.8C42.8 45.8 43.8 46.5 45 46.5C46.2 46.5 47.2 45.8 47.2 44.8" stroke="#78350F" stroke-width="1.6" stroke-linecap="round" />
+</svg>
