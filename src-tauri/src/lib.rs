@@ -40,6 +40,43 @@ fn get_data_path(app: tauri::AppHandle) -> Result<String, String> {
     Ok(path.to_string_lossy().into_owned())
 }
 
+#[derive(serde::Serialize)]
+struct LocalFilePayload {
+    name: String,
+    path: String,
+    size: u64,
+    bytes: Vec<u8>,
+}
+
+/// Reads a local file from disk by path so the omnibar path editor can load it.
+#[tauri::command]
+fn read_local_file(path: String) -> Result<LocalFilePayload, String> {
+    let p = std::path::PathBuf::from(&path);
+    let meta = fs::metadata(&p).map_err(|e| format!("Cannot access file: {e}"))?;
+    if meta.is_dir() {
+        return Err("Path is a folder, not a file.".to_string());
+    }
+    let bytes = fs::read(&p).map_err(|e| format!("Failed to read file: {e}"))?;
+    let name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.clone());
+    Ok(LocalFilePayload {
+        name,
+        path,
+        size: meta.len(),
+        bytes,
+    })
+}
+
+/// Opens the native OS file picker and returns the full selected file path.
+#[tauri::command]
+fn pick_local_file() -> Option<String> {
+    rfd::FileDialog::new()
+        .pick_file()
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -47,7 +84,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_workspace_data,
             save_workspace_data,
-            get_data_path
+            get_data_path,
+            read_local_file,
+            pick_local_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
