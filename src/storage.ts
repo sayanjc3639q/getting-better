@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { AppStore, BrowserTab, NavSection, ProfileWorkspace } from "./types";
+import { AppStore, BrowserTab, NavSection, ProfileWorkspace, ToolPanelState } from "./types";
 
 const LOCAL_STORAGE_KEY = "getting-better-store-v2";
 
@@ -8,13 +8,8 @@ export const FEATURE_CATALOG: {
   title: string;
   description: string;
 }[] = [
-  { section: "overview", title: "Overview", description: "Daily summary & quick capture" },
-  { section: "tasks", title: "Tasks", description: "To-do list, priorities & due dates" },
-  { section: "habits", title: "Habits", description: "Daily habits & 7-day streak grid" },
-  { section: "goals", title: "Goals", description: "Long-term goals & milestones" },
-  { section: "notes", title: "Notes", description: "Notes, specs & daily journal" },
-  { section: "focus", title: "Focus Timer", description: "Pomodoro focus & break timer" },
-  { section: "settings", title: "Settings", description: "Profile, theme & JSON backup" },
+  { section: "overview", title: "Overview", description: "Workspace home & summary" },
+  { section: "settings", title: "Settings", description: "Profile, appearance & local backup" },
 ];
 
 export function getTodayISO(): string {
@@ -73,7 +68,83 @@ export function createId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+export function createDefaultPanels(): ToolPanelState[] {
+  return [
+    {
+      id: "dashboard",
+      title: "Dashboard",
+      visible: false,
+      mode: "dock-left",
+      collapsed: false,
+      x: 40,
+      y: 110,
+      width: 260,
+      height: 240,
+    },
+    {
+      id: "pomodoro",
+      title: "Pomodoro",
+      visible: false,
+      mode: "dock-right",
+      collapsed: false,
+      x: 320,
+      y: 110,
+      width: 245,
+      height: 220,
+    },
+    {
+      id: "calendar",
+      title: "Calendar",
+      visible: false,
+      mode: "dock-right",
+      collapsed: false,
+      x: 580,
+      y: 110,
+      width: 260,
+      height: 270,
+    },
+    {
+      id: "quick_notes",
+      title: "Quick Notes",
+      visible: false,
+      mode: "floating",
+      collapsed: false,
+      x: 120,
+      y: 220,
+      width: 270,
+      height: 220,
+    },
+    {
+      id: "clipboard",
+      title: "Clipboard",
+      visible: false,
+      mode: "floating",
+      collapsed: false,
+      x: 420,
+      y: 240,
+      width: 270,
+      height: 240,
+    },
+  ];
+}
+
 export function createTab(section: NavSection, pinned = false): BrowserTab {
+  if (section === "new_tab") {
+    return {
+      id: createId("tab"),
+      section: "new_tab",
+      title: "New Tab",
+      pinned,
+    };
+  }
+  if (section === "plugin_store") {
+    return {
+      id: createId("tab"),
+      section: "plugin_store",
+      title: "Plugins",
+      pinned,
+    };
+  }
   const meta = FEATURE_CATALOG.find((f) => f.section === section);
   return {
     id: createId("tab"),
@@ -95,21 +166,32 @@ export function createDefaultProfile(name = "Default Profile", id?: string): Pro
     title: "Overview",
     pinned: true,
   };
-  const tasksTab: BrowserTab = {
-    id: createId("tab"),
-    section: "tasks",
-    title: "Tasks",
-    pinned: false,
-  };
 
   return {
     id: id ?? createId("prof"),
     name,
-    theme: "classic",
+    theme: "light",
+    startupTab: "overview",
+    showHomeButton: true,
+    showSidebar: false,
+    sidebarPosition: "left",
     focusMinutesCompleted: 25,
     focusSessionsCompleted: 1,
-    openTabs: [overviewTab, tasksTab],
+    openTabs: [overviewTab],
     activeTabId: overviewTab.id,
+    installedPlugins: [],
+    leftDockWidth: 240,
+    rightDockWidth: 250,
+    panels: createDefaultPanels(),
+    quickScratchpad: "Quick scratchpad — jot down anything fast...",
+    clipboardItems: [
+      {
+        id: createId("clip"),
+        text: "Welcome to Clipboard! Paste or save snippets for 1-click copy.",
+        pinned: true,
+        createdAt: new Date().toISOString(),
+      },
+    ],
     tasks: [
       {
         id: createId("task"),
@@ -186,6 +268,29 @@ export function createDefaultStore(): AppStore {
   };
 }
 
+function normalizeProfile(p: ProfileWorkspace): ProfileWorkspace {
+  const defaults = createDefaultPanels();
+  const existing = Array.isArray(p.panels) ? p.panels : [];
+  const mergedPanels = defaults.map(
+    (def) => existing.find((ep) => ep.id === def.id) ?? def
+  );
+  return {
+    ...p,
+    startupTab: p.startupTab === "new_tab" ? "new_tab" : "overview",
+    showHomeButton: typeof p.showHomeButton === "boolean" ? p.showHomeButton : true,
+    showSidebar: typeof p.showSidebar === "boolean" ? p.showSidebar : false,
+    sidebarPosition: p.sidebarPosition === "right" ? "right" : "left",
+    leftDockWidth: typeof p.leftDockWidth === "number" ? p.leftDockWidth : 240,
+    rightDockWidth: typeof p.rightDockWidth === "number" ? p.rightDockWidth : 250,
+    panels: mergedPanels,
+    quickScratchpad:
+      typeof p.quickScratchpad === "string"
+        ? p.quickScratchpad
+        : "Quick scratchpad — jot down anything fast...",
+    clipboardItems: Array.isArray(p.clipboardItems) ? p.clipboardItems : [],
+  };
+}
+
 function normalizeStore(rawObj: unknown): AppStore {
   if (
     rawObj &&
@@ -194,7 +299,11 @@ function normalizeStore(rawObj: unknown): AppStore {
     Array.isArray((rawObj as AppStore).profiles) &&
     (rawObj as AppStore).profiles.length > 0
   ) {
-    return rawObj as AppStore;
+    const typed = rawObj as AppStore;
+    return {
+      ...typed,
+      profiles: typed.profiles.map(normalizeProfile),
+    };
   }
 
   // Migrate v1 single-workspace format into v2 profile store
