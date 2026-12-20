@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { MenuBar } from "./components/MenuBar";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { MenuBar, CreateEntityType } from "./components/MenuBar";
 import { TabStrip } from "./components/TabStrip";
+import { BrowserSearchBar } from "./components/BrowserSearchBar";
+import { ToolPanelWindow } from "./components/DockablePanels";
+import { FileViewer, OpenedFileData } from "./components/FileViewer";
+import { PluginStoreView } from "./components/PluginStoreView";
+import { NewTabView } from "./components/NewTabView";
 import { OverviewView } from "./components/OverviewView";
 import { TasksView } from "./components/TasksView";
+import { TaskSheetView } from "./components/TaskSheetView";
 import { HabitsView } from "./components/HabitsView";
 import { GoalsView } from "./components/GoalsView";
 import { NotesView } from "./components/NotesView";
@@ -10,6 +17,7 @@ import { FocusView } from "./components/FocusView";
 import { SettingsView } from "./components/SettingsView";
 import {
   FEATURE_CATALOG,
+  createDefaultPanels,
   createDefaultProfile,
   createId,
   createTab,
@@ -21,20 +29,18 @@ import {
   AppStore,
   NavSection,
   NoteItem,
+  PanelDockMode,
+  PanelId,
   Priority,
   ProfileWorkspace,
   ThemeMode,
+  ToolPanelState,
 } from "./types";
 import "./App.css";
 
 const SECTION_SHORTCUTS: Record<string, NavSection> = {
   "1": "overview",
-  "2": "tasks",
-  "3": "habits",
-  "4": "goals",
-  "5": "notes",
-  "6": "focus",
-  "7": "settings",
+  "2": "settings",
 };
 
 export function App() {
@@ -42,10 +48,50 @@ export function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [newProfileModalOpen, setNewProfileModalOpen] = useState(false);
   const [newProfileName, setNewProfileName] = useState("");
+  const [createKind, setCreateKind] = useState<CreateEntityType | null>(null);
+  const [createTitle, setCreateTitle] = useState("");
+  const [createCategory, setCreateCategory] = useState("Personal");
+  const [createPriority, setCreatePriority] = useState<Priority>("medium");
+  const [createDueDate, setCreateDueDate] = useState(getTodayISO());
   const [statusMessage, setStatusMessage] = useState("Ready");
+  const [performanceMode, setPerformanceMode] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState<Record<string, number>>({});
+  const [openedFiles, setOpenedFiles] = useState<Record<string, OpenedFileData>>({});
+  const [pendingPathChange, setPendingPathChange] = useState<{
+    tabId: string;
+    path: string;
+    fromKind: string;
+    toKind: string;
+  } | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+  const [panelOrder, setPanelOrder] = useState<PanelId[]>([
+    "dashboard",
+    "pomodoro",
+    "calendar",
+    "quick_notes",
+    "clipboard",
+  ]);
+  const [dockDropHint, setDockDropHint] = useState<"left" | "right" | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    loadAppStore().then(setStore);
+    loadAppStore().then((loaded) => {
+      const prof =
+        loaded.profiles.find((p) => p.id === loaded.activeProfileId) ??
+        loaded.profiles[0];
+      if (prof) {
+        const targetSection: NavSection = prof.startupTab ?? "overview";
+        const existing = prof.openTabs.find((t) => t.section === targetSection);
+        if (existing) {
+          prof.activeTabId = existing.id;
+        } else {
+          const created = createTab(targetSection, false);
+          prof.openTabs = [...prof.openTabs, created];
+          prof.activeTabId = created.id;
+        }
+      }
+      setStore(loaded);
+    });
   }, []);
 
   useEffect(() => {
@@ -87,6 +133,18 @@ export function App() {
         const existing = prev.openTabs.find((t) => t.section === section);
         if (existing) {
           return { ...prev, activeTabId: existing.id };
+        }
+        const active = prev.openTabs.find((t) => t.id === prev.activeTabId);
+        if (active && active.section === "new_tab") {
+          const meta = FEATURE_CATALOG.find((f) => f.section === section);
+          const title =
+            section === "plugin_store" ? "Plugins" : meta?.title ?? section;
+          return {
+            ...prev,
+            openTabs: prev.openTabs.map((t) =>
+              t.id === active.id ? { ...t, section, title } : t
+            ),
+          };
         }
         const nextTab = createTab(section, false);
         return {
@@ -132,11 +190,98 @@ export function App() {
     [updateActiveProfile]
   );
 
+  const updatePanel = useCallback(
+    (panelId: PanelId, patch: Partial<ToolPanelState>) => {
+      updateActiveProfile((prev) => ({
+        ...prev,
+        panels: prev.panels.map((p) => (p.id === panelId ? { ...p, ...patch } : p)),
+      }));
+    },
+    [updateActiveProfile]
+  );
+
+  const focusPanel = useCallback((panelId: PanelId) => {
+    setPanelOrder((prev) => [...prev.filter((id) => id !== panelId), panelId]);
+  }, []);
+
+  const togglePanelVisible = useCallback(
+    (panelId: PanelId) => {
+      updateActiveProfile((prev) => ({
+        ...prev,
+        panels: prev.panels.map((p) =>
+          p.id === panelId ? { ...p, visible: !p.visible } : p
+        ),
+      }));
+      focusPanel(panelId);
+    },
+    [updateActiveProfile, focusPanel]
+  );
+
+  const arrangePanels = useCallback(
+    (action: PanelDockMode | "hide_all" | "reset") => {
+      updateActiveProfile((prev) => {
+        if (action === "reset") {
+          return {
+            ...prev,
+            leftDockWidth: 240,
+            rightDockWidth: 250,
+            panels: createDefaultPanels(),
+          };
+        }
+        if (action === "hide_all") {
+          return {
+            ...prev,
+            panels: prev.panels.map((p) => ({ ...p, visible: false })),
+          };
+        }
+        return {
+          ...prev,
+          panels: prev.panels.map((p) =>
+            p.visible ? { ...p, mode: action, collapsed: false } : p
+          ),
+        };
+      });
+    },
+    [updateActiveProfile]
+  );
+
+  const startDockResize = (side: "left" | "right", e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth =
+      side === "left" ? activeProfile?.leftDockWidth ?? 240 : activeProfile?.rightDockWidth ?? 250;
+
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientX - startX;
+      const nextWidth =
+        side === "left"
+          ? Math.min(420, Math.max(185, startWidth + delta))
+          : Math.min(420, Math.max(185, startWidth - delta));
+      updateActiveProfile((prev) =>
+        side === "left"
+          ? { ...prev, leftDockWidth: nextWidth }
+          : { ...prev, rightDockWidth: nextWidth }
+      );
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && SECTION_SHORTCUTS[e.key]) {
         e.preventDefault();
         openOrFocusTab(SECTION_SHORTCUTS[e.key]);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "t") {
+        e.preventDefault();
+        openOrFocusTab("task_sheet");
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        importInputRef.current?.click();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") {
         if (activeProfile?.activeTabId) {
           e.preventDefault();
@@ -169,6 +314,86 @@ export function App() {
   }
 
   const today = getTodayISO();
+  const detectKindFromName = (name: string, mime = ""): OpenedFileData["kind"] => {
+    const ext = name.split(".").pop()?.toLowerCase() ?? "";
+    if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"].includes(ext)) {
+      return "image";
+    }
+    if (mime.startsWith("video/") || ["mp4", "webm", "ogg", "mov", "mkv"].includes(ext)) {
+      return "video";
+    }
+    if (mime.startsWith("audio/") || ["mp3", "wav", "m4a", "flac", "aac"].includes(ext)) {
+      return "audio";
+    }
+    if (mime === "application/pdf" || ext === "pdf") {
+      return "pdf";
+    }
+    if (
+      mime.startsWith("text/") ||
+      [
+        "txt", "md", "json", "ts", "tsx", "js", "jsx", "css", "html",
+        "rs", "py", "java", "c", "cpp", "h", "go", "yaml", "yml",
+        "toml", "xml", "csv", "log", "sh", "ps1", "sql", "env", "gitignore",
+      ].includes(ext)
+    ) {
+      return "text";
+    }
+    return "binary";
+  };
+
+  const loadPathIntoTab = async (tabId: string, targetPath: string) => {
+    try {
+      const res = await invoke<{
+        name: string;
+        path: string;
+        size: number;
+        bytes: number[];
+      }>("read_local_file", { path: targetPath });
+
+      const kind = detectKindFromName(res.name);
+      const u8 = new Uint8Array(res.bytes);
+      const blob = new Blob([u8]);
+
+      let nextData: OpenedFileData;
+      if (kind === "text") {
+        const text = new TextDecoder().decode(u8);
+        nextData = { name: res.name, path: res.path, kind, text, size: res.size, mime: "text/plain" };
+      } else if (kind !== "binary") {
+        const url = URL.createObjectURL(blob);
+        nextData = { name: res.name, path: res.path, kind, url, size: res.size, mime: "" };
+      } else {
+        nextData = { name: res.name, path: res.path, kind, size: res.size, mime: "" };
+      }
+
+      setOpenedFiles((prev) => ({ ...prev, [tabId]: nextData }));
+      updateActiveProfile((prev) => ({
+        ...prev,
+        openTabs: prev.openTabs.map((t) =>
+          t.id === tabId ? { ...t, title: res.name } : t
+        ),
+      }));
+      setStatusMessage(`Loaded ${res.name}`);
+    } catch (err) {
+      setStatusMessage(String(err));
+    }
+  };
+
+  const handleOmnibarFilePath = (targetPath: string) => {
+    if (!activeTab || activeTab.section !== "file_viewer") return;
+    const currentKind = openedFiles[activeTab.id]?.kind ?? "binary";
+    const nextKind = detectKindFromName(targetPath);
+    if (nextKind !== currentKind) {
+      setPendingPathChange({
+        tabId: activeTab.id,
+        path: targetPath,
+        fromKind: currentKind,
+        toKind: nextKind,
+      });
+      return;
+    }
+    loadPathIntoTab(activeTab.id, targetPath);
+  };
+
   const activeTab =
     activeProfile.openTabs.find((t) => t.id === activeProfile.activeTabId) ??
     activeProfile.openTabs[0] ??
@@ -408,52 +633,350 @@ export function App() {
         }}
         onCreateProfile={() => setNewProfileModalOpen(true)}
         onOpenTab={openOrFocusTab}
-        onCloseActiveTab={() => {
-          if (activeTab) closeTab(activeTab.id);
-        }}
         onTogglePinActiveTab={() => {
           if (activeTab) togglePinTab(activeTab.id);
         }}
-        onCloseUnpinnedTabs={() =>
-          updateActiveProfile((prev) => {
-            const pinned = prev.openTabs.filter((t) => t.pinned);
-            return {
-              ...prev,
-              openTabs: pinned,
-              activeTabId: pinned[0]?.id ?? "",
-            };
-          })
-        }
+        onTogglePanel={togglePanelVisible}
+        onArrangePanels={arrangePanels}
         onChangeTheme={(theme: ThemeMode) =>
           updateActiveProfile((prev) => ({ ...prev, theme }))
         }
+        onSaveNow={() => {
+          if (store) {
+            saveAppStore(store).catch((err) => console.error("Failed to save:", err));
+            setStatusMessage("Workspace saved");
+          }
+        }}
+        onImportBackup={() => {
+          if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+            invoke<string | null>("pick_local_file")
+              .then((pickedPath) => {
+                if (!pickedPath) return;
+                let targetTabId = "";
+                updateActiveProfile((prev) => {
+                  const active = prev.openTabs.find((t) => t.id === prev.activeTabId);
+                  if (active && active.section === "new_tab") {
+                    targetTabId = active.id;
+                    return {
+                      ...prev,
+                      openTabs: prev.openTabs.map((t) =>
+                        t.id === active.id ? { ...t, section: "file_viewer" } : t
+                      ),
+                    };
+                  }
+                  const tab = createTab("file_viewer", false);
+                  targetTabId = tab.id;
+                  return {
+                    ...prev,
+                    openTabs: [...prev.openTabs, tab],
+                    activeTabId: tab.id,
+                  };
+                });
+                if (targetTabId) {
+                  loadPathIntoTab(targetTabId, pickedPath);
+                }
+              })
+              .catch((err) => setStatusMessage(String(err)));
+          } else {
+            importInputRef.current?.click();
+          }
+        }}
         onExportBackup={handleExportActiveProfile}
-        onQuickNewNote={() => {
-          addNote();
-          openOrFocusTab("notes");
+        performanceMode={performanceMode}
+        onTogglePerformanceMode={() => {
+          setPerformanceMode((p) => {
+            const next = !p;
+            document.documentElement.classList.toggle("perf-mode", next);
+            setStatusMessage(next ? "Performance Mode enabled" : "Performance Mode disabled");
+            return next;
+          });
         }}
         onOpenAbout={() => setAboutOpen(true)}
+      />
+
+      <input
+        ref={importInputRef}
+        type="file"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+          const mime = file.type || "";
+
+          let kind: OpenedFileData["kind"] = "binary";
+          if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"].includes(ext)) {
+            kind = "image";
+          } else if (mime.startsWith("video/") || ["mp4", "webm", "ogg", "mov", "mkv"].includes(ext)) {
+            kind = "video";
+          } else if (mime.startsWith("audio/") || ["mp3", "wav", "m4a", "flac", "aac"].includes(ext)) {
+            kind = "audio";
+          } else if (mime === "application/pdf" || ext === "pdf") {
+            kind = "pdf";
+          } else if (
+            mime.startsWith("text/") ||
+            [
+              "txt", "md", "json", "ts", "tsx", "js", "jsx", "css", "html",
+              "rs", "py", "java", "c", "cpp", "h", "go", "yaml", "yml",
+              "toml", "xml", "csv", "log", "sh", "ps1", "sql", "env", "gitignore",
+            ].includes(ext)
+          ) {
+            kind = "text";
+          }
+
+          const tab = createTab("file_viewer", false);
+          tab.title = file.name;
+          const filePath =
+            (file as File & { path?: string }).path ||
+            file.webkitRelativePath ||
+            `file:///${file.name}`;
+
+          if (kind === "text") {
+            const text = await file.text();
+            setOpenedFiles((prev) => ({
+              ...prev,
+              [tab.id]: {
+                name: file.name,
+                path: filePath,
+                kind,
+                text,
+                size: file.size,
+                mime,
+                lastModified: file.lastModified,
+              },
+            }));
+          } else if (kind !== "binary") {
+            const url = URL.createObjectURL(file);
+            setOpenedFiles((prev) => ({
+              ...prev,
+              [tab.id]: {
+                name: file.name,
+                path: filePath,
+                kind,
+                url,
+                size: file.size,
+                mime,
+                lastModified: file.lastModified,
+              },
+            }));
+          } else {
+            setOpenedFiles((prev) => ({
+              ...prev,
+              [tab.id]: {
+                name: file.name,
+                path: filePath,
+                kind,
+                size: file.size,
+                mime,
+                lastModified: file.lastModified,
+              },
+            }));
+          }
+
+          updateActiveProfile((prev) => ({
+            ...prev,
+            openTabs: [...prev.openTabs, tab],
+            activeTabId: tab.id,
+          }));
+          setStatusMessage(`Opened ${file.name}`);
+          e.target.value = "";
+        }}
       />
 
       <TabStrip
         tabs={activeProfile.openTabs}
         activeTabId={activeTab?.id ?? ""}
         onSelectTab={(tabId) =>
-          updateActiveProfile((prev) => ({ ...prev, activeTabId: tabId }))
+          updateActiveProfile((prev) => ({
+            ...prev,
+            activeTabId: tabId,
+            openTabs: prev.openTabs.map((t) =>
+              t.id === tabId ? { ...t, hibernated: false } : t
+            ),
+          }))
         }
         onCloseTab={closeTab}
         onTogglePinTab={togglePinTab}
-        onOpenSectionTab={openOrFocusTab}
-        onCloseOtherUnpinned={(keepTabId) =>
+        onRefreshTab={(tabId) => {
+          setRefreshNonce((prev) => ({
+            ...prev,
+            [tabId]: (prev[tabId] ?? 0) + 1,
+          }));
+          setStatusMessage("Refreshed tab");
+        }}
+        onDuplicateTab={(tabId) => {
+          updateActiveProfile((prev) => {
+            const src = prev.openTabs.find((t) => t.id === tabId);
+            if (!src) return prev;
+            const dup = createTab(src.section, false);
+            dup.title = src.title;
+            return {
+              ...prev,
+              openTabs: [...prev.openTabs, dup],
+              activeTabId: dup.id,
+            };
+          });
+          setStatusMessage("Duplicated tab");
+        }}
+        onOpenSplitTab={(tabId) => {
           updateActiveProfile((prev) => ({
             ...prev,
-            openTabs: prev.openTabs.filter((t) => t.pinned || t.id === keepTabId),
-            activeTabId: keepTabId,
-          }))
-        }
+            splitTabId: prev.splitTabId === tabId ? undefined : tabId,
+          }));
+          setStatusMessage("Toggled split screen");
+        }}
+        onToggleHibernateTab={(tabId) => {
+          updateActiveProfile((prev) => ({
+            ...prev,
+            openTabs: prev.openTabs.map((t) =>
+              t.id === tabId ? { ...t, hibernated: !t.hibernated } : t
+            ),
+          }));
+          setStatusMessage("Toggled tab hibernation");
+        }}
+        onOpenNewTab={() => {
+          const nt = createTab("new_tab", false);
+          updateActiveProfile((prev) => ({
+            ...prev,
+            openTabs: [...prev.openTabs, nt],
+            activeTabId: nt.id,
+          }));
+        }}
+        onCloseAllTabs={() => {
+          updateActiveProfile((prev) => {
+            const pinned = prev.openTabs.filter((t) => t.pinned);
+            return {
+              ...prev,
+              openTabs: pinned,
+              activeTabId: pinned[0]?.id ?? "",
+              splitTabId: undefined,
+            };
+          });
+          setStatusMessage("Closed all unpinned tabs");
+        }}
       />
 
-      <main className="win-workspace-body">
+      <BrowserSearchBar
+        activeSectionLabel={activeTab?.title ?? "start"}
+        activeFilePath={
+          activeTab?.section === "file_viewer"
+            ? openedFiles[activeTab.id]?.path
+            : undefined
+        }
+        showHomeButton={activeProfile.showHomeButton}
+        onOpenFilePath={handleOmnibarFilePath}
+        tasks={activeProfile.tasks}
+        habits={activeProfile.habits}
+        goals={activeProfile.goals}
+        notes={activeProfile.notes}
+        onNavigate={openOrFocusTab}
+      />
+
+      <div className="win-dock-stage" ref={stageRef}>
+        {activeProfile.showSidebar && activeProfile.sidebarPosition === "left" && (
+          <nav className="chrome-nav-sidebar left" aria-label="Sidebar">
+            {FEATURE_CATALOG.map((item) => (
+              <button
+                key={item.section}
+                type="button"
+                className={`chrome-sidebar-item ${
+                  activeTab?.section === item.section ? "active" : ""
+                }`}
+                onClick={() => openOrFocusTab(item.section)}
+              >
+                {item.title}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {(activeProfile.panels.some((p) => p.visible && p.mode === "dock-left") ||
+          dockDropHint === "left") && (
+          <aside
+            className={`ai-dock-column left ${dockDropHint === "left" ? "drop-active" : ""}`}
+            style={{ width: activeProfile.leftDockWidth }}
+          >
+            <div className="ai-dock-scroll">
+              {activeProfile.panels
+                .filter((p) => p.visible && p.mode === "dock-left")
+                .map((panel) => (
+                  <ToolPanelWindow
+                    key={panel.id}
+                    panel={panel}
+                    panelId={panel.id}
+                    zIndex={10}
+                    workspaceRef={stageRef}
+                    tasks={activeProfile.tasks}
+                    habits={activeProfile.habits}
+                    goals={activeProfile.goals}
+                    focusSessionsCompleted={activeProfile.focusSessionsCompleted}
+                    focusMinutesCompleted={activeProfile.focusMinutesCompleted}
+                    quickScratchpad={activeProfile.quickScratchpad}
+                    clipboardItems={activeProfile.clipboardItems}
+                    onToggleTask={toggleTask}
+                    onCompleteFocusSession={handleCompleteSession}
+                    onUpdateScratchpad={(text) =>
+                      updateActiveProfile((prev) => ({ ...prev, quickScratchpad: text }))
+                    }
+                    onPromoteScratchpadToNote={() => {
+                      const content = activeProfile.quickScratchpad.trim();
+                      if (!content) return;
+                      const id = addNote();
+                      updateNote(id, {
+                        title: `Quick Note (${today})`,
+                        content,
+                        tag: "Quick",
+                      });
+                      openOrFocusTab("notes");
+                      setStatusMessage("Saved Quick Note to Notes tab");
+                    }}
+                    onAddClipboardItem={(text) =>
+                      updateActiveProfile((prev) => ({
+                        ...prev,
+                        clipboardItems: [
+                          {
+                            id: createId("clip"),
+                            text,
+                            pinned: false,
+                            createdAt: new Date().toISOString(),
+                          },
+                          ...prev.clipboardItems,
+                        ],
+                      }))
+                    }
+                    onTogglePinClipboard={(id) =>
+                      updateActiveProfile((prev) => ({
+                        ...prev,
+                        clipboardItems: prev.clipboardItems.map((c) =>
+                          c.id === id ? { ...c, pinned: !c.pinned } : c
+                        ),
+                      }))
+                    }
+                    onDeleteClipboardItem={(id) =>
+                      updateActiveProfile((prev) => ({
+                        ...prev,
+                        clipboardItems: prev.clipboardItems.filter((c) => c.id !== id),
+                      }))
+                    }
+                    onStatus={setStatusMessage}
+                    onFocusPanel={focusPanel}
+                    onUpdatePanel={updatePanel}
+                    onSetDockDropHint={setDockDropHint}
+                  />
+                ))}
+            </div>
+            <div
+              className="ai-dock-splitter"
+              onMouseDown={(e) => startDockResize("left", e)}
+              title="Drag to resize left dock"
+            />
+          </aside>
+        )}
+
+        <main
+          className="win-workspace-body"
+          key={`${activeTab?.id ?? "none"}_${refreshNonce[activeTab?.id ?? ""] ?? 0}`}
+        >
         {!activeTab && (
           <div className="view-container">
             <div className="panel start-page">
@@ -478,6 +1001,44 @@ export function App() {
           </div>
         )}
 
+        {activeTab?.section === "new_tab" && (
+          <NewTabView
+            onSelectSection={(section) => {
+              const meta = FEATURE_CATALOG.find((f) => f.section === section);
+              updateActiveProfile((prev) => ({
+                ...prev,
+                openTabs: prev.openTabs.map((t) =>
+                  t.id === activeTab.id
+                    ? { ...t, section, title: meta?.title ?? section }
+                    : t
+                ),
+              }));
+            }}
+          />
+        )}
+
+        {activeTab?.section === "file_viewer" && (
+          <FileViewer file={openedFiles[activeTab.id]} />
+        )}
+
+        {activeTab?.section === "plugin_store" && (
+          <PluginStoreView
+            installedPlugins={activeProfile.installedPlugins ?? []}
+            onTogglePlugin={(pluginId) => {
+              updateActiveProfile((prev) => {
+                const current = prev.installedPlugins ?? [];
+                const exists = current.includes(pluginId);
+                return {
+                  ...prev,
+                  installedPlugins: exists
+                    ? current.filter((id) => id !== pluginId)
+                    : [...current, pluginId],
+                };
+              });
+            }}
+          />
+        )}
+
         {activeTab?.section === "overview" && (
           <OverviewView
             tasks={activeProfile.tasks}
@@ -499,6 +1060,10 @@ export function App() {
             onToggleTask={toggleTask}
             onDeleteTask={deleteTask}
           />
+        )}
+
+        {activeTab?.section === "task_sheet" && (
+          <TaskSheetView tasks={activeProfile.tasks} />
         )}
 
         {activeTab?.section === "habits" && (
@@ -550,6 +1115,18 @@ export function App() {
             onChangeTheme={(theme) =>
               updateActiveProfile((prev) => ({ ...prev, theme }))
             }
+            onChangeStartupTab={(startupTab) =>
+              updateActiveProfile((prev) => ({ ...prev, startupTab }))
+            }
+            onToggleHomeButton={(showHomeButton) =>
+              updateActiveProfile((prev) => ({ ...prev, showHomeButton }))
+            }
+            onToggleSidebar={(showSidebar) =>
+              updateActiveProfile((prev) => ({ ...prev, showSidebar }))
+            }
+            onChangeSidebarPosition={(sidebarPosition) =>
+              updateActiveProfile((prev) => ({ ...prev, sidebarPosition }))
+            }
             onImportData={(next) =>
               updateActiveProfile((prev) => ({
                 ...next,
@@ -566,6 +1143,175 @@ export function App() {
         )}
       </main>
 
+        {(activeProfile.panels.some((p) => p.visible && p.mode === "dock-right") ||
+          dockDropHint === "right") && (
+          <aside
+            className={`ai-dock-column right ${dockDropHint === "right" ? "drop-active" : ""}`}
+            style={{ width: activeProfile.rightDockWidth }}
+          >
+            <div
+              className="ai-dock-splitter"
+              onMouseDown={(e) => startDockResize("right", e)}
+              title="Drag to resize right dock"
+            />
+            <div className="ai-dock-scroll">
+              {activeProfile.panels
+                .filter((p) => p.visible && p.mode === "dock-right")
+                .map((panel) => (
+                  <ToolPanelWindow
+                    key={panel.id}
+                    panel={panel}
+                    panelId={panel.id}
+                    zIndex={10}
+                    workspaceRef={stageRef}
+                    tasks={activeProfile.tasks}
+                    habits={activeProfile.habits}
+                    goals={activeProfile.goals}
+                    focusSessionsCompleted={activeProfile.focusSessionsCompleted}
+                    focusMinutesCompleted={activeProfile.focusMinutesCompleted}
+                    quickScratchpad={activeProfile.quickScratchpad}
+                    clipboardItems={activeProfile.clipboardItems}
+                    onToggleTask={toggleTask}
+                    onCompleteFocusSession={handleCompleteSession}
+                    onUpdateScratchpad={(text) =>
+                      updateActiveProfile((prev) => ({ ...prev, quickScratchpad: text }))
+                    }
+                    onPromoteScratchpadToNote={() => {
+                      const content = activeProfile.quickScratchpad.trim();
+                      if (!content) return;
+                      const id = addNote();
+                      updateNote(id, {
+                        title: `Quick Note (${today})`,
+                        content,
+                        tag: "Quick",
+                      });
+                      openOrFocusTab("notes");
+                      setStatusMessage("Saved Quick Note to Notes tab");
+                    }}
+                    onAddClipboardItem={(text) =>
+                      updateActiveProfile((prev) => ({
+                        ...prev,
+                        clipboardItems: [
+                          {
+                            id: createId("clip"),
+                            text,
+                            pinned: false,
+                            createdAt: new Date().toISOString(),
+                          },
+                          ...prev.clipboardItems,
+                        ],
+                      }))
+                    }
+                    onTogglePinClipboard={(id) =>
+                      updateActiveProfile((prev) => ({
+                        ...prev,
+                        clipboardItems: prev.clipboardItems.map((c) =>
+                          c.id === id ? { ...c, pinned: !c.pinned } : c
+                        ),
+                      }))
+                    }
+                    onDeleteClipboardItem={(id) =>
+                      updateActiveProfile((prev) => ({
+                        ...prev,
+                        clipboardItems: prev.clipboardItems.filter((c) => c.id !== id),
+                      }))
+                    }
+                    onStatus={setStatusMessage}
+                    onFocusPanel={focusPanel}
+                    onUpdatePanel={updatePanel}
+                    onSetDockDropHint={setDockDropHint}
+                  />
+                ))}
+            </div>
+          </aside>
+        )}
+
+        {activeProfile.showSidebar && activeProfile.sidebarPosition === "right" && (
+          <nav className="chrome-nav-sidebar right" aria-label="Sidebar">
+            {FEATURE_CATALOG.map((item) => (
+              <button
+                key={item.section}
+                type="button"
+                className={`chrome-sidebar-item ${
+                  activeTab?.section === item.section ? "active" : ""
+                }`}
+                onClick={() => openOrFocusTab(item.section)}
+              >
+                {item.title}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {activeProfile.panels
+          .filter((p) => p.visible && p.mode === "floating")
+          .map((panel) => (
+            <ToolPanelWindow
+              key={panel.id}
+              panel={panel}
+              panelId={panel.id}
+              zIndex={60 + Math.max(0, panelOrder.indexOf(panel.id))}
+              workspaceRef={stageRef}
+              tasks={activeProfile.tasks}
+              habits={activeProfile.habits}
+              goals={activeProfile.goals}
+              focusSessionsCompleted={activeProfile.focusSessionsCompleted}
+              focusMinutesCompleted={activeProfile.focusMinutesCompleted}
+              quickScratchpad={activeProfile.quickScratchpad}
+              clipboardItems={activeProfile.clipboardItems}
+              onToggleTask={toggleTask}
+              onCompleteFocusSession={handleCompleteSession}
+              onUpdateScratchpad={(text) =>
+                updateActiveProfile((prev) => ({ ...prev, quickScratchpad: text }))
+              }
+              onPromoteScratchpadToNote={() => {
+                const content = activeProfile.quickScratchpad.trim();
+                if (!content) return;
+                const id = addNote();
+                updateNote(id, {
+                  title: `Quick Note (${today})`,
+                  content,
+                  tag: "Quick",
+                });
+                openOrFocusTab("notes");
+                setStatusMessage("Saved Quick Note to Notes tab");
+              }}
+              onAddClipboardItem={(text) =>
+                updateActiveProfile((prev) => ({
+                  ...prev,
+                  clipboardItems: [
+                    {
+                      id: createId("clip"),
+                      text,
+                      pinned: false,
+                      createdAt: new Date().toISOString(),
+                    },
+                    ...prev.clipboardItems,
+                  ],
+                }))
+              }
+              onTogglePinClipboard={(id) =>
+                updateActiveProfile((prev) => ({
+                  ...prev,
+                  clipboardItems: prev.clipboardItems.map((c) =>
+                    c.id === id ? { ...c, pinned: !c.pinned } : c
+                  ),
+                }))
+              }
+              onDeleteClipboardItem={(id) =>
+                updateActiveProfile((prev) => ({
+                  ...prev,
+                  clipboardItems: prev.clipboardItems.filter((c) => c.id !== id),
+                }))
+              }
+              onStatus={setStatusMessage}
+              onFocusPanel={focusPanel}
+              onUpdatePanel={updatePanel}
+              onSetDockDropHint={setDockDropHint}
+            />
+          ))}
+      </div>
+
       <footer className="win-statusbar">
         <div className="status-pane status-main">{statusMessage}</div>
         <div className="status-pane">Profile: {activeProfile.name}</div>
@@ -575,6 +1321,131 @@ export function App() {
         </div>
         <div className="status-pane">Ctrl+1..7 Open Tab &middot; Ctrl+W Close</div>
       </footer>
+
+      {pendingPathChange && (
+        <div
+          className="win-modal-backdrop"
+          onClick={() => setPendingPathChange(null)}
+        >
+          <div className="win-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="win-dialog-titlebar">New File Type Detected</div>
+            <div className="win-dialog-body">
+              <p>
+                The new path is a <strong>{pendingPathChange.toKind}</strong> file
+                (current tab is <strong>{pendingPathChange.fromKind}</strong>).
+              </p>
+              <p className="muted-text">Do you want to stay here or change anyway?</p>
+            </div>
+            <div className="win-dialog-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setPendingPathChange(null)}
+              >
+                Stay Here
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  const { tabId, path } = pendingPathChange;
+                  setPendingPathChange(null);
+                  loadPathIntoTab(tabId, path);
+                }}
+              >
+                Change Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {createKind && (
+        <div className="win-modal-backdrop" onClick={() => setCreateKind(null)}>
+          <form
+            className="win-dialog"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = createTitle.trim();
+              if (!trimmed) return;
+              if (createKind === "task") {
+                addTask(trimmed, createPriority, createCategory, createDueDate);
+              } else if (createKind === "habit") {
+                addHabit(trimmed, createCategory, 5);
+                setStatusMessage("Habit created");
+              } else if (createKind === "goal") {
+                addGoal(trimmed, "", createCategory, createDueDate);
+                setStatusMessage("Goal created");
+              }
+              setCreateKind(null);
+            }}
+          >
+            <div className="win-dialog-titlebar">
+              Create New {createKind.charAt(0).toUpperCase() + createKind.slice(1)}
+            </div>
+            <div className="win-dialog-body">
+              <label htmlFor="create-title-input">Title / Name:</label>
+              <input
+                id="create-title-input"
+                type="text"
+                autoFocus
+                value={createTitle}
+                onChange={(e) => setCreateTitle(e.target.value)}
+                placeholder={`Enter ${createKind} title...`}
+              />
+
+              <label htmlFor="create-cat-select">Category:</label>
+              <select
+                id="create-cat-select"
+                value={createCategory}
+                onChange={(e) => setCreateCategory(e.target.value)}
+              >
+                {["Personal", "Work", "Health", "Learning", "Finance"].map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+
+              {createKind === "task" && (
+                <>
+                  <label htmlFor="create-prio-select">Priority:</label>
+                  <select
+                    id="create-prio-select"
+                    value={createPriority}
+                    onChange={(e) => setCreatePriority(e.target.value as Priority)}
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+
+                  <label htmlFor="create-due-input">Due Date:</label>
+                  <input
+                    id="create-due-input"
+                    type="date"
+                    value={createDueDate}
+                    onChange={(e) => setCreateDueDate(e.target.value)}
+                  />
+                </>
+              )}
+            </div>
+            <div className="win-dialog-actions">
+              <button type="submit" className="btn-primary">
+                Create
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setCreateKind(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {newProfileModalOpen && (
         <div className="win-modal-backdrop" onClick={() => setNewProfileModalOpen(false)}>
