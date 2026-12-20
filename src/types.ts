@@ -1,6 +1,5 @@
 export type NavSection =
   | "new_tab"
-  | "overview"
   | "tasks"
   | "task_sheet"
   | "habits"
@@ -9,9 +8,10 @@ export type NavSection =
   | "focus"
   | "settings"
   | "file_viewer"
-  | "plugin_store";
+  | "plugin_store"
+  | "calendar";
 
-export type StartupTabMode = "new_tab" | "overview";
+export type StartupTabMode = "new_tab";
 
 export type Priority = "low" | "medium" | "high";
 export type ThemeMode = "classic" | "dark" | "light";
@@ -90,6 +90,23 @@ export interface NoteItem {
   updatedAt: string;
 }
 
+export type CalendarEventKind = "task" | "meeting" | "important_date" | "deadline";
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  kind: CalendarEventKind;
+  date: string; // YYYY-MM-DD
+  time?: string;
+}
+
+export interface PluginConfig {
+  id: string;
+  integrateWithSystem: boolean;
+  addToCreateMenu: boolean;
+  syncWithInbuiltCalendar: boolean;
+}
+
 export interface ProfileWorkspace {
   id: string;
   name: string;
@@ -104,6 +121,8 @@ export interface ProfileWorkspace {
   activeTabId: string;
   splitTabId?: string;
   installedPlugins?: string[];
+  pluginConfigs?: Record<string, PluginConfig>;
+  calendarEvents?: CalendarEvent[];
   leftDockWidth: number;
   rightDockWidth: number;
   panels: ToolPanelState[];

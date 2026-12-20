@@ -12,7 +12,6 @@ import {
   X,
 } from "lucide-react";
 import { GoalItem, HabitItem, NavSection, NoteItem, TaskItem } from "../types";
-import { calculateHabitStreak } from "../storage";
 
 export type SearchScope = "all" | "tasks" | "habits" | "goals" | "notes";
 
@@ -42,10 +41,6 @@ export const BrowserSearchBar: React.FC<BrowserSearchBarProps> = ({
   activeFilePath,
   usesInternet = false,
   showHomeButton,
-  tasks,
-  habits,
-  goals,
-  notes,
   onNavigate,
   onOpenFilePath,
 }) => {
@@ -102,82 +97,37 @@ export const BrowserSearchBar: React.FC<BrowserSearchBarProps> = ({
     const q = query.trim().toLowerCase();
     if (!q) return [];
 
-    const list: SearchResultItem[] = [];
+    const items: SearchResultItem[] = [
+      {
+        id: "new_tab",
+        section: "new_tab",
+        kindLabel: "Tab",
+        title: "New Tab",
+        meta: "Open searchable tab launcher",
+      },
+      {
+        id: "settings",
+        section: "settings",
+        kindLabel: "Tab",
+        title: "Settings & Profile",
+        meta: "Appearance, startup, backup & MongoDB sync",
+      },
+      {
+        id: "plugin_store",
+        section: "plugin_store",
+        kindLabel: "Tab",
+        title: "Plugin Store",
+        meta: "Browse and install services",
+      },
+    ];
 
-    if (scope === "all" || scope === "tasks") {
-      for (const t of tasks) {
-        if (
-          t.title.toLowerCase().includes(q) ||
-          t.category.toLowerCase().includes(q)
-        ) {
-          list.push({
-            id: t.id,
-            section: "tasks",
-            kindLabel: "Task",
-            title: t.title,
-            meta: `${t.completed ? "Done" : "Open"} · ${t.priority} · ${t.category}`,
-          });
-        }
-      }
-    }
-
-    if (scope === "all" || scope === "habits") {
-      for (const h of habits) {
-        if (
-          h.name.toLowerCase().includes(q) ||
-          h.category.toLowerCase().includes(q)
-        ) {
-          const streak = calculateHabitStreak(h.completedDates);
-          list.push({
-            id: h.id,
-            section: "habits",
-            kindLabel: "Habit",
-            title: h.name,
-            meta: `${h.category} · ${streak}d streak`,
-          });
-        }
-      }
-    }
-
-    if (scope === "all" || scope === "goals") {
-      for (const g of goals) {
-        if (
-          g.title.toLowerCase().includes(q) ||
-          g.description.toLowerCase().includes(q) ||
-          g.category.toLowerCase().includes(q)
-        ) {
-          const done = g.milestones.filter((m) => m.completed).length;
-          list.push({
-            id: g.id,
-            section: "goals",
-            kindLabel: "Goal",
-            title: g.title,
-            meta: `${g.category} · ${done}/${g.milestones.length} milestones`,
-          });
-        }
-      }
-    }
-
-    if (scope === "all" || scope === "notes") {
-      for (const n of notes) {
-        if (
-          n.title.toLowerCase().includes(q) ||
-          n.content.toLowerCase().includes(q) ||
-          n.tag.toLowerCase().includes(q)
-        ) {
-          list.push({
-            id: n.id,
-            section: "notes",
-            kindLabel: "Note",
-            title: n.title.trim() || "Untitled Note",
-            meta: `${n.tag || "General"} · ${n.content.slice(0, 40)}`,
-          });
-        }
-      }
-    }
-
-    return list.slice(0, 14);
-  }, [query, scope, tasks, habits, goals, notes]);
+    return items
+      .filter(
+        (i) =>
+          i.title.toLowerCase().includes(q) || i.meta.toLowerCase().includes(q)
+      )
+      .slice(0, 10);
+  }, [query]);
 
   useEffect(() => {
     setHighlightIdx(0);
@@ -227,8 +177,8 @@ export const BrowserSearchBar: React.FC<BrowserSearchBarProps> = ({
         <button
           type="button"
           className="win-tool-btn"
-          onClick={() => onNavigate("overview")}
-          title="Home (Overview)"
+          onClick={() => onNavigate("new_tab")}
+          title="Home (New Tab)"
         >
           <Home size={14} />
         </button>

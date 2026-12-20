@@ -6,8 +6,8 @@ import { BrowserSearchBar } from "./components/BrowserSearchBar";
 import { ToolPanelWindow } from "./components/DockablePanels";
 import { FileViewer, OpenedFileData } from "./components/FileViewer";
 import { PluginStoreView } from "./components/PluginStoreView";
+import { CalendarView } from "../plugins/calendar/CalendarView";
 import { NewTabView } from "./components/NewTabView";
-import { OverviewView } from "./components/OverviewView";
 import { TasksView } from "./components/TasksView";
 import { TaskSheetView } from "./components/TaskSheetView";
 import { HabitsView } from "./components/HabitsView";
@@ -27,6 +27,7 @@ import {
 } from "./storage";
 import {
   AppStore,
+  CalendarEventKind,
   NavSection,
   NoteItem,
   PanelDockMode,
@@ -39,7 +40,7 @@ import {
 import "./App.css";
 
 const SECTION_SHORTCUTS: Record<string, NavSection> = {
-  "1": "overview",
+  "1": "new_tab",
   "2": "settings",
 };
 
@@ -55,6 +56,7 @@ export function App() {
   const [createDueDate, setCreateDueDate] = useState(getTodayISO());
   const [statusMessage, setStatusMessage] = useState("Ready");
   const [performanceMode, setPerformanceMode] = useState(false);
+  const [calendarInitialKind, setCalendarInitialKind] = useState<CalendarEventKind>("task");
   const [refreshNonce, setRefreshNonce] = useState<Record<string, number>>({});
   const [openedFiles, setOpenedFiles] = useState<Record<string, OpenedFileData>>({});
   const [pendingPathChange, setPendingPathChange] = useState<{
@@ -80,7 +82,7 @@ export function App() {
         loaded.profiles.find((p) => p.id === loaded.activeProfileId) ??
         loaded.profiles[0];
       if (prof) {
-        const targetSection: NavSection = prof.startupTab ?? "overview";
+        const targetSection: NavSection = "new_tab";
         const existing = prof.openTabs.find((t) => t.section === targetSection);
         if (existing) {
           prof.activeTabId = existing.id;
@@ -633,6 +635,10 @@ export function App() {
         }}
         onCreateProfile={() => setNewProfileModalOpen(true)}
         onOpenTab={openOrFocusTab}
+        onOpenCalendarKind={(kind) => {
+          setCalendarInitialKind(kind);
+          openOrFocusTab("calendar");
+        }}
         onTogglePinActiveTab={() => {
           if (activeTab) togglePinTab(activeTab.id);
         }}
@@ -1024,32 +1030,56 @@ export function App() {
         {activeTab?.section === "plugin_store" && (
           <PluginStoreView
             installedPlugins={activeProfile.installedPlugins ?? []}
-            onTogglePlugin={(pluginId) => {
+            pluginConfigs={activeProfile.pluginConfigs ?? {}}
+            onInstallPlugin={(config) => {
               updateActiveProfile((prev) => {
                 const current = prev.installedPlugins ?? [];
-                const exists = current.includes(pluginId);
                 return {
                   ...prev,
-                  installedPlugins: exists
-                    ? current.filter((id) => id !== pluginId)
-                    : [...current, pluginId],
+                  installedPlugins: current.includes(config.id)
+                    ? current
+                    : [...current, config.id],
+                  pluginConfigs: {
+                    ...(prev.pluginConfigs ?? {}),
+                    [config.id]: config,
+                  },
                 };
               });
+              setStatusMessage(`Installed ${config.id} plugin`);
             }}
+            onUninstallPlugin={(pluginId) => {
+              updateActiveProfile((prev) => ({
+                ...prev,
+                installedPlugins: (prev.installedPlugins ?? []).filter(
+                  (id) => id !== pluginId
+                ),
+              }));
+              setStatusMessage(`Uninstalled ${pluginId} plugin`);
+            }}
+            onOpenCalendar={() => openOrFocusTab("calendar")}
           />
         )}
 
-        {activeTab?.section === "overview" && (
-          <OverviewView
-            tasks={activeProfile.tasks}
-            habits={activeProfile.habits}
-            goals={activeProfile.goals}
-            focusSessionsCompleted={activeProfile.focusSessionsCompleted}
-            focusMinutesCompleted={activeProfile.focusMinutesCompleted}
-            onQuickAddTask={(title) => addTask(title, "medium", "Personal", today)}
-            onToggleTask={toggleTask}
-            onToggleHabitToday={(id) => toggleHabitDate(id, today)}
-            onNavigate={openOrFocusTab}
+        {activeTab?.section === "calendar" && (
+          <CalendarView
+            events={activeProfile.calendarEvents ?? []}
+            initialKind={calendarInitialKind}
+            onAddEvent={(title, kind, date, time) => {
+              updateActiveProfile((prev) => ({
+                ...prev,
+                calendarEvents: [
+                  ...(prev.calendarEvents ?? []),
+                  { id: createId("cal"), title, kind, date, time },
+                ],
+              }));
+              setStatusMessage("Added calendar event");
+            }}
+            onDeleteEvent={(id) => {
+              updateActiveProfile((prev) => ({
+                ...prev,
+                calendarEvents: (prev.calendarEvents ?? []).filter((e) => e.id !== id),
+              }));
+            }}
           />
         )}
 

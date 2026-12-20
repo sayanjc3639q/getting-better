@@ -1,0 +1,10 @@
+{
+  "id": "calendar",
+  "name": "CALENDER",
+  "author": "System",
+  "verified": true,
+  "version": "1.0.0",
+  "entry": "CalendarView.tsx",
+  "views": ["year", "month", "week", "day"],
+  "eventKinds": ["task", "meeting", "important_date", "deadline"]
+}

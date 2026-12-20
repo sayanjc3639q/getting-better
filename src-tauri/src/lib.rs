@@ -77,6 +77,80 @@ fn pick_local_file() -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
+#[tauri::command]
+async fn mongo_test_connection(uri: String) -> Result<String, String> {
+    let client = mongodb::Client::with_uri_str(&uri)
+        .await
+        .map_err(|e| format!("Invalid MongoDB URI: {e}"))?;
+    client
+        .database("admin")
+        .run_command(mongodb::bson::doc! { "ping": 1 })
+        .await
+        .map_err(|e| format!("MongoDB ping failed: {e}"))?;
+    Ok("Connected to MongoDB Atlas!".to_string())
+}
+
+#[tauri::command]
+async fn mongo_save_snapshot(
+    uri: String,
+    profile_id: String,
+    profile_name: String,
+    payload: String,
+) -> Result<String, String> {
+    let client = mongodb::Client::with_uri_str(&uri)
+        .await
+        .map_err(|e| format!("Invalid MongoDB URI: {e}"))?;
+    let coll = client
+        .database("getting_better")
+        .collection::<mongodb::bson::Document>("versions");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let doc = mongodb::bson::doc! {
+        "profile_id": profile_id,
+        "profile_name": profile_name,
+        "payload": payload,
+        "created_at_unix": now,
+    };
+    coll.insert_one(doc)
+        .await
+        .map_err(|e| format!("Failed to save snapshot: {e}"))?;
+    Ok("Version snapshot saved to MongoDB Atlas.".to_string())
+}
+
+#[tauri::command]
+fn save_local_plugin(
+    app: tauri::AppHandle,
+    plugin_id: String,
+    payload: String,
+) -> Result<String, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?
+        .join("plugins")
+        .join(&plugin_id);
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create plugin dir: {e}"))?;
+    let file_path = dir.join("plugin.json");
+    fs::write(&file_path, payload).map_err(|e| format!("Failed to save plugin: {e}"))?;
+    Ok(file_path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn remove_local_plugin(app: tauri::AppHandle, plugin_id: String) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?
+        .join("plugins")
+        .join(&plugin_id);
+    if dir.exists() {
+        fs::remove_dir_all(&dir).map_err(|e| format!("Failed to remove plugin: {e}"))?;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -86,7 +160,11 @@ pub fn run() {
             save_workspace_data,
             get_data_path,
             read_local_file,
-            pick_local_file
+            pick_local_file,
+            mongo_test_connection,
+            mongo_save_snapshot,
+            save_local_plugin,
+            remove_local_plugin
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

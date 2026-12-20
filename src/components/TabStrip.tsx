@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Calendar,
   CheckCircle2,
   Compass,
   FileCode2,
   Flame,
-  LayoutGrid,
   Plus,
   ShoppingBag,
   SlidersHorizontal,
@@ -20,8 +20,6 @@ function renderTabFavicon(section: NavSection) {
   switch (section) {
     case "new_tab":
       return <Compass size={13} className="tab-favicon" />;
-    case "overview":
-      return <LayoutGrid size={13} className="tab-favicon" />;
     case "tasks":
       return <CheckCircle2 size={13} className="tab-favicon" />;
     case "task_sheet":
@@ -40,6 +38,8 @@ function renderTabFavicon(section: NavSection) {
       return <FileCode2 size={13} className="tab-favicon" />;
     case "plugin_store":
       return <ShoppingBag size={13} className="tab-favicon" />;
+    case "calendar":
+      return <Calendar size={13} className="tab-favicon" />;
   }
 }
 

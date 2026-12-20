@@ -1,83 +1,129 @@
-import React, { useMemo, useState } from "react";
-import { Check, Search, ShoppingBag } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { BadgeCheck, Check, Search, ShoppingBag } from "lucide-react";
+import { PluginConfig } from "../types";
+
+const GITHUB_PLUGINS_BASE =
+  "https://raw.githubusercontent.com/sayanjc3639q/getting-better/main/plugins";
 
 interface PluginCatalogItem {
   id: string;
   name: string;
+  author: string;
+  verified: boolean;
   category: "Productivity" | "Media" | "Developer" | "Sync";
   description: string;
+  features: string;
   version: string;
 }
 
 const STORE_PLUGINS: PluginCatalogItem[] = [
   {
-    id: "cloud_sync",
-    name: "Cloud Sync & Backup",
-    category: "Sync",
-    description: "Automatically sync profiles, tabs, and local files across devices.",
-    version: "1.2.0",
-  },
-  {
-    id: "ai_assistant",
-    name: "AI Workspace Assistant",
+    id: "calendar",
+    name: "CALENDER",
+    author: "System",
+    verified: true,
     category: "Productivity",
-    description: "Summarize documents, extract tasks, and draft notes inline.",
-    version: "2.0.1",
-  },
-  {
-    id: "pdf_pro",
-    name: "PDF & Document Tools",
-    category: "Media",
-    description: "Annotations, page extraction, and fast text search inside PDF tabs.",
-    version: "1.4.0",
-  },
-  {
-    id: "code_highlight",
-    name: "Syntax & Diff Viewer",
-    category: "Developer",
-    description: "Language-aware syntax highlighting and side-by-side file diffing.",
-    version: "1.1.3",
-  },
-  {
-    id: "calendar_bridge",
-    name: "Calendar & Reminders Bridge",
-    category: "Productivity",
-    description: "Two-way calendar event sync with desktop notifications.",
-    version: "1.0.4",
-  },
-  {
-    id: "media_converter",
-    name: "Image & Media Optimizer",
-    category: "Media",
-    description: "Resize, convert, and compress images opened in file tabs.",
-    version: "1.3.0",
+    description:
+      "Full Year, Month, Week, and Day calendar with Tasks, Meetings, Important Dates, and Deadlines.",
+    features: "Year · Month · Week · Day · Tasks · Meetings · Important Dates",
+    version: "1.0.0",
   },
 ];
 
 interface PluginStoreViewProps {
   installedPlugins: string[];
-  onTogglePlugin: (pluginId: string) => void;
+  pluginConfigs: Record<string, PluginConfig>;
+  onInstallPlugin: (config: PluginConfig) => void;
+  onUninstallPlugin: (pluginId: string) => void;
+  onOpenCalendar?: () => void;
 }
 
 export const PluginStoreView: React.FC<PluginStoreViewProps> = ({
   installedPlugins,
-  onTogglePlugin,
+  pluginConfigs,
+  onInstallPlugin,
+  onUninstallPlugin,
+  onOpenCalendar,
 }) => {
+  const [plugins, setPlugins] = useState<PluginCatalogItem[]>(STORE_PLUGINS);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
+  const [setupPlugin, setSetupPlugin] = useState<PluginCatalogItem | null>(null);
+  const [integrateWithSystem, setIntegrateWithSystem] = useState(false);
+  const [addToCreateMenu, setAddToCreateMenu] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch(`${GITHUB_PLUGINS_BASE}/registry.json`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.plugins) && data.plugins.length > 0) {
+          setPlugins(data.plugins);
+        }
+      })
+      .catch(() => {
+        // Offline or not yet pushed; keep fallback catalog
+      });
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return STORE_PLUGINS.filter((p) => {
+    return plugins.filter((p) => {
       if (category !== "All" && p.category !== category) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q)
+        p.author.toLowerCase().includes(q)
       );
     });
-  }, [query, category]);
+  }, [plugins, query, category]);
+
+  const openSetup = (plugin: PluginCatalogItem) => {
+    setIntegrateWithSystem(false);
+    setAddToCreateMenu(true);
+    setSetupPlugin(plugin);
+  };
+
+  const confirmInstall = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!setupPlugin) return;
+    setBusy(true);
+    try {
+      let payload = JSON.stringify(setupPlugin, null, 2);
+      try {
+        const res = await fetch(`${GITHUB_PLUGINS_BASE}/${setupPlugin.id}/plugin.json`);
+        if (res.ok) {
+          payload = await res.text();
+        }
+      } catch {
+        // fallback to catalog metadata if offline
+      }
+      if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+        await invoke("save_local_plugin", {
+          pluginId: setupPlugin.id,
+          payload,
+        });
+      }
+      onInstallPlugin({
+        id: setupPlugin.id,
+        integrateWithSystem,
+        addToCreateMenu,
+        syncWithInbuiltCalendar: true,
+      });
+      setSetupPlugin(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUninstall = async (pluginId: string) => {
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      await invoke("remove_local_plugin", { pluginId }).catch(() => {});
+    }
+    onUninstallPlugin(pluginId);
+  };
 
   return (
     <div className="view-container">
@@ -120,6 +166,9 @@ export const PluginStoreView: React.FC<PluginStoreViewProps> = ({
       <div className="goals-grid">
         {filtered.map((plugin) => {
           const isInstalled = installedPlugins.includes(plugin.id);
+          const cfg = pluginConfigs[plugin.id];
+          const lockedBySystem = Boolean(cfg?.integrateWithSystem);
+
           return (
             <section key={plugin.id} className="panel goal-card">
               <div className="goal-card-header">
@@ -128,22 +177,118 @@ export const PluginStoreView: React.FC<PluginStoreViewProps> = ({
                   <div className="task-meta" style={{ marginTop: 4 }}>
                     <span className="pill neutral">{plugin.category}</span>
                     <span className="muted-text">v{plugin.version}</span>
+                    <span className="author-badge">
+                      by {plugin.author}
+                      {plugin.verified && (
+                        <BadgeCheck
+                          size={14}
+                          className="accent-text"
+                          aria-label="Verified System Author"
+                        />
+                      )}
+                    </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className={isInstalled ? "btn-secondary" : "btn-primary"}
-                  onClick={() => onTogglePlugin(plugin.id)}
-                >
-                  {isInstalled && <Check size={14} />}
-                  {isInstalled ? "Installed" : "Install"}
-                </button>
+
+                <div className="chrome-row-actions">
+                  {isInstalled ? (
+                    <>
+                      {plugin.id === "calendar" && onOpenCalendar && (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          onClick={onOpenCalendar}
+                        >
+                          Open
+                        </button>
+                      )}
+                      {lockedBySystem ? (
+                        <button type="button" className="btn-secondary" disabled>
+                          <Check size={14} /> Integrated
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => handleUninstall(plugin.id)}
+                        >
+                          Uninstall
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => openSetup(plugin)}
+                    >
+                      Install
+                    </button>
+                  )}
+                </div>
               </div>
               <p className="muted-text">{plugin.description}</p>
+              <div className="muted-text" style={{ fontSize: 11.5 }}>
+                Features: {plugin.features}
+              </div>
             </section>
           );
         })}
       </div>
+
+      {setupPlugin && (
+        <div className="win-modal-backdrop" onClick={() => setSetupPlugin(null)}>
+          <form
+            className="win-dialog"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={confirmInstall}
+          >
+            <div className="win-dialog-titlebar">
+              Setup {setupPlugin.name} (by {setupPlugin.author})
+            </div>
+            <div className="win-dialog-body">
+              <label className="setup-check-row">
+                <input
+                  type="checkbox"
+                  checked={integrateWithSystem}
+                  onChange={(e) => setIntegrateWithSystem(e.target.checked)}
+                />
+                <span>
+                  Integrate with app system (You cannot uninstall later; if unchecked, easy uninstall)
+                </span>
+              </label>
+
+              <label className="setup-check-row">
+                <input
+                  type="checkbox"
+                  checked={addToCreateMenu}
+                  onChange={(e) => setAddToCreateMenu(e.target.checked)}
+                />
+                <span>
+                  Add path to Create (Create &gt; Calendar &gt; Dates, Meetings, Deadlines)
+                </span>
+              </label>
+
+              <label className="setup-check-row">
+                <input type="checkbox" checked={true} disabled />
+                <span>Sync with inbuilt Calendar (Required)</span>
+              </label>
+            </div>
+            <div className="win-dialog-actions">
+              <button type="submit" className="btn-primary" disabled={busy}>
+                {busy ? "Downloading..." : "Complete Setup"}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setSetupPlugin(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

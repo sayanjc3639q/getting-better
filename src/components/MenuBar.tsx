@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, ChevronRight, Minus, Plus, ShoppingBag, SlidersHorizontal, Square, UserCircle2, X } from "lucide-react";
-import { NavSection, PanelDockMode, PanelId, ProfileWorkspace, ThemeMode } from "../types";
+import { CalendarEventKind, NavSection, PanelDockMode, PanelId, ProfileWorkspace, ThemeMode } from "../types";
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -17,6 +17,7 @@ interface MenuBarProps {
   onSelectProfile: (profileId: string) => void;
   onCreateProfile: () => void;
   onOpenTab: (section: NavSection) => void;
+  onOpenCalendarKind?: (kind: CalendarEventKind) => void;
   onTogglePinActiveTab: () => void;
   onTogglePanel: (panelId: PanelId) => void;
   onArrangePanels: (action: PanelDockMode | "hide_all" | "reset") => void;
@@ -35,6 +36,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   onSelectProfile,
   onCreateProfile,
   onOpenTab,
+  onOpenCalendarKind,
   onTogglePinActiveTab,
   onTogglePanel,
   onArrangePanels,
@@ -157,9 +159,9 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                           <button
                             type="button"
                             className="win-dropdown-item"
-                            onClick={() => runAction(() => onOpenTab("overview"))}
+                            onClick={() => runAction(() => onOpenTab("new_tab"))}
                           >
-                            <span>Overview Tab</span>
+                            <span>New Tab</span>
                           </button>
                           <button
                             type="button"
@@ -257,6 +259,58 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
                 {m.key === "create" && (
                   <>
+                    {(activeProfile.installedPlugins ?? []).includes("calendar") &&
+                      activeProfile.pluginConfigs?.calendar?.addToCreateMenu && (
+                        <div
+                          className="win-submenu-wrapper"
+                          onMouseEnter={() => setOpenSub("create_calendar")}
+                          onMouseLeave={() => setOpenSub(null)}
+                        >
+                          <button
+                            type="button"
+                            className="win-dropdown-item"
+                            onClick={() =>
+                              setOpenSub(
+                                openSub === "create_calendar" ? null : "create_calendar"
+                              )
+                            }
+                          >
+                            <span>Calendar</span>
+                            <ChevronRight size={13} className="muted-icon" />
+                          </button>
+                          {openSub === "create_calendar" && (
+                            <div className="win-dropdown win-submenu" role="menu">
+                              <button
+                                type="button"
+                                className="win-dropdown-item"
+                                onClick={() =>
+                                  runAction(() => onOpenCalendarKind?.("important_date"))
+                                }
+                              >
+                                <span>Dates</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="win-dropdown-item"
+                                onClick={() =>
+                                  runAction(() => onOpenCalendarKind?.("meeting"))
+                                }
+                              >
+                                <span>Meetings</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="win-dropdown-item"
+                                onClick={() =>
+                                  runAction(() => onOpenCalendarKind?.("deadline"))
+                                }
+                              >
+                                <span>Deadlines</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     <button
                       type="button"
                       className="win-dropdown-item"
@@ -522,17 +576,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                     <button
                       type="button"
                       className="win-dropdown-item"
-                      onClick={() => runAction(() => onOpenTab("overview"))}
-                    >
-                      <span>Dashboard</span>
-                      <span className="menu-accel">Ctrl+1</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="win-dropdown-item"
-                      onClick={() => runAction(() => onOpenTab("overview"))}
+                      onClick={() => runAction(() => onOpenTab("new_tab"))}
                     >
                       <span>Home</span>
+                      <span className="menu-accel">Ctrl+1</span>
                     </button>
                     <div className="win-dropdown-sep" />
 
@@ -1151,7 +1198,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
               <button
                 type="button"
                 className="win-dropdown-item"
-                onClick={() => runAction(() => onOpenTab("overview"))}
+                onClick={() => runAction(() => onOpenTab("new_tab"))}
               >
                 <span>Bookmarks</span>
               </button>

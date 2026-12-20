@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "calendar",
+      "name": "CALENDER",
+      "author": "System",
+      "verified": true,
+      "category": "Productivity",
+      "description": "Full Year, Month, Week, and Day calendar with Tasks, Meetings, Important Dates, and Deadlines.",
+      "features": "Year · Month · Week · Day · Tasks · Meetings · Important Dates",
+      "version": "1.0.0"
+    }
+  ]
+}

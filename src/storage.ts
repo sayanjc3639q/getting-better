@@ -8,7 +8,6 @@ export const FEATURE_CATALOG: {
   title: string;
   description: string;
 }[] = [
-  { section: "overview", title: "Overview", description: "Workspace home & summary" },
   { section: "settings", title: "Settings", description: "Profile, appearance & local backup" },
 ];
 
@@ -145,6 +144,14 @@ export function createTab(section: NavSection, pinned = false): BrowserTab {
       pinned,
     };
   }
+  if (section === "calendar") {
+    return {
+      id: createId("tab"),
+      section: "calendar",
+      title: "Calendar",
+      pinned,
+    };
+  }
   const meta = FEATURE_CATALOG.find((f) => f.section === section);
   return {
     id: createId("tab"),
@@ -155,31 +162,28 @@ export function createTab(section: NavSection, pinned = false): BrowserTab {
 }
 
 export function createDefaultProfile(name = "Default Profile", id?: string): ProfileWorkspace {
-  const today = getTodayISO();
-  const yesterdayDt = new Date();
-  yesterdayDt.setDate(yesterdayDt.getDate() - 1);
-  const yesterday = `${yesterdayDt.getFullYear()}-${String(yesterdayDt.getMonth() + 1).padStart(2, "0")}-${String(yesterdayDt.getDate()).padStart(2, "0")}`;
-
-  const overviewTab: BrowserTab = {
+  const initialTab: BrowserTab = {
     id: createId("tab"),
-    section: "overview",
-    title: "Overview",
-    pinned: true,
+    section: "new_tab",
+    title: "New Tab",
+    pinned: false,
   };
 
   return {
     id: id ?? createId("prof"),
     name,
     theme: "light",
-    startupTab: "overview",
+    startupTab: "new_tab",
     showHomeButton: true,
     showSidebar: false,
     sidebarPosition: "left",
     focusMinutesCompleted: 25,
     focusSessionsCompleted: 1,
-    openTabs: [overviewTab],
-    activeTabId: overviewTab.id,
+    openTabs: [initialTab],
+    activeTabId: initialTab.id,
     installedPlugins: [],
+    pluginConfigs: {},
+    calendarEvents: [],
     leftDockWidth: 240,
     rightDockWidth: 250,
     panels: createDefaultPanels(),
@@ -192,69 +196,10 @@ export function createDefaultProfile(name = "Default Profile", id?: string): Pro
         createdAt: new Date().toISOString(),
       },
     ],
-    tasks: [
-      {
-        id: createId("task"),
-        title: "Plan top 3 priorities for today",
-        completed: false,
-        priority: "high",
-        category: "Personal",
-        dueDate: today,
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: createId("task"),
-        title: "Review weekly goals and milestones",
-        completed: false,
-        priority: "medium",
-        category: "Work",
-        dueDate: today,
-        createdAt: new Date().toISOString(),
-      },
-    ],
-    habits: [
-      {
-        id: createId("habit"),
-        name: "Deep Focus Session (25m+)",
-        category: "Work",
-        targetPerWeek: 5,
-        completedDates: [yesterday, today],
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: createId("habit"),
-        name: "Drink 2L Water",
-        category: "Health",
-        targetPerWeek: 7,
-        completedDates: [yesterday],
-        createdAt: new Date().toISOString(),
-      },
-    ],
-    goals: [
-      {
-        id: createId("goal"),
-        title: "Build a consistent daily routine",
-        description: "Establish morning planning, focused work blocks, and evening review.",
-        category: "Personal",
-        targetDate: "",
-        milestones: [
-          { id: createId("ms"), title: "Define 3 core daily habits", completed: true },
-          { id: createId("ms"), title: "Complete 7-day habit streak", completed: false },
-        ],
-        createdAt: new Date().toISOString(),
-      },
-    ],
-    notes: [
-      {
-        id: createId("note"),
-        title: "Welcome to Getting Better",
-        content:
-          "Use the browser-style tabs above to open only the tools you need.\nPin tabs you use every day, or close tabs you don't need.\nSwitch profiles anytime from the top bar.",
-        tag: "Guide",
-        pinned: true,
-        updatedAt: new Date().toISOString(),
-      },
-    ],
+    tasks: [],
+    habits: [],
+    goals: [],
+    notes: [],
   };
 }
 
@@ -274,9 +219,20 @@ function normalizeProfile(p: ProfileWorkspace): ProfileWorkspace {
   const mergedPanels = defaults.map(
     (def) => existing.find((ep) => ep.id === def.id) ?? def
   );
+  const filteredTabs = (Array.isArray(p.openTabs) ? p.openTabs : []).filter(
+    (t) => (t.section as string) !== "overview"
+  );
+  const ensuredTabs =
+    filteredTabs.length > 0 ? filteredTabs : [createTab("new_tab", false)];
+  const activeTabId = ensuredTabs.some((t) => t.id === p.activeTabId)
+    ? p.activeTabId
+    : ensuredTabs[0].id;
+
   return {
     ...p,
-    startupTab: p.startupTab === "new_tab" ? "new_tab" : "overview",
+    openTabs: ensuredTabs,
+    activeTabId,
+    startupTab: "new_tab",
     showHomeButton: typeof p.showHomeButton === "boolean" ? p.showHomeButton : true,
     showSidebar: typeof p.showSidebar === "boolean" ? p.showSidebar : false,
     sidebarPosition: p.sidebarPosition === "right" ? "right" : "left",

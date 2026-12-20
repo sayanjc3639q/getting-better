@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Download, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
+import { Database, Download, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { ProfileWorkspace, StartupTabMode, ThemeMode } from "../types";
 import { getStorageLocationLabel } from "../storage";
 
@@ -35,6 +36,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [storagePath, setStoragePath] = useState("Loading...");
   const [statusMsg, setStatusMsg] = useState("");
   const [profileNameInput, setProfileNameInput] = useState(profile.name);
+  const [mongoUri, setMongoUri] = useState(
+    () => localStorage.getItem("gb_mongo_uri") ?? ""
+  );
+  const [mongoBusy, setMongoBusy] = useState(false);
+
+  const handleTestMongo = async () => {
+    if (!mongoUri.trim()) {
+      setStatusMsg("Enter your MongoDB Atlas URI first.");
+      return;
+    }
+    localStorage.setItem("gb_mongo_uri", mongoUri.trim());
+    setMongoBusy(true);
+    try {
+      const msg = await invoke<string>("mongo_test_connection", {
+        uri: mongoUri.trim(),
+      });
+      setStatusMsg(msg);
+    } catch (err) {
+      setStatusMsg(String(err));
+    } finally {
+      setMongoBusy(false);
+    }
+  };
+
+  const handleSaveMongoSnapshot = async () => {
+    if (!mongoUri.trim()) {
+      setStatusMsg("Enter your MongoDB Atlas URI first.");
+      return;
+    }
+    localStorage.setItem("gb_mongo_uri", mongoUri.trim());
+    setMongoBusy(true);
+    try {
+      const msg = await invoke<string>("mongo_save_snapshot", {
+        uri: mongoUri.trim(),
+        profileId: profile.id,
+        profileName: profile.name,
+        payload: JSON.stringify(profile),
+      });
+      setStatusMsg(msg);
+    } catch (err) {
+      setStatusMsg(String(err));
+    } finally {
+      setMongoBusy(false);
+    }
+  };
 
   useEffect(() => {
     setProfileNameInput(profile.name);
@@ -129,7 +175,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onChange={(e) => onChangeStartupTab(e.target.value as StartupTabMode)}
           >
             <option value="new_tab">1. New Tab (Searchable)</option>
-            <option value="overview">2. Overview Tab</option>
           </select>
         </div>
 
@@ -248,6 +293,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               }}
             >
               <RotateCcw size={13} /> Reset to default
+            </button>
+          </div>
+        </div>
+
+        <div className="chrome-setting-row">
+          <div className="chrome-setting-info">
+            <div className="chrome-setting-title">MongoDB Atlas version control</div>
+            <div className="chrome-setting-desc">
+              Save profile &amp; plugin snapshots directly to MongoDB Atlas (getting_better.versions)
+            </div>
+          </div>
+          <div className="chrome-row-actions">
+            <input
+              type="text"
+              className="chrome-input-pill"
+              style={{ width: 220 }}
+              value={mongoUri}
+              onChange={(e) => setMongoUri(e.target.value)}
+              placeholder="mongodb+srv://..."
+            />
+            <button
+              type="button"
+              className="chrome-outline-pill"
+              disabled={mongoBusy}
+              onClick={handleTestMongo}
+            >
+              <Database size={13} /> Test
+            </button>
+            <button
+              type="button"
+              className="chrome-outline-pill"
+              disabled={mongoBusy}
+              onClick={handleSaveMongoSnapshot}
+            >
+              Save Snapshot
             </button>
           </div>
         </div>
